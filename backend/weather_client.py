@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 import json
 import time
 from typing import Any
+import zlib
 
 import httpx
 import numpy as np
@@ -55,7 +56,7 @@ def _resolve_weather_meta(entity_id: str) -> tuple[float, float, str, int]:
     if entity_id in STATE_BY_ID:
         st = STATE_BY_ID[entity_id]
         parent = st["region"]
-        seed = REGIONS[parent]["seed"] + (abs(hash(entity_id)) % 100)
+        seed = REGIONS[parent]["seed"] + (zlib.crc32(entity_id.encode("utf-8")) % 100)
         return float(st["lat"]), float(st["lon"]), parent, seed
     r = REGIONS["All_India"]
     return float(r["lat"]), float(r["lon"]), "NR", int(r["seed"])
@@ -198,12 +199,15 @@ def fetch_forecast_weather(
         return _apply_what_if_deltas(df_base, temp_delta_c, humidity_delta_pct), "synthetic_baseline"
 
     if region == "All_India":
-        regional_dfs = []
-        sources = []
-        for r in REGION_ORDER:
-            df_r, src_r = fetch_forecast_weather(r, horizon_hours, 0.0, 0.0, use_live_weather=True)
-            regional_dfs.append(df_r)
-            sources.append(src_r)
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            results = list(
+                pool.map(
+                    lambda r: fetch_forecast_weather(r, horizon_hours, 0.0, 0.0, use_live_weather=True),
+                    REGION_ORDER,
+                )
+            )
+        regional_dfs = [res[0] for res in results]
+        sources = [res[1] for res in results]
         blended = _blend_all_india_weather(regional_dfs)
         source = "open_meteo_live" if all(s == "open_meteo_live" for s in sources) else "synthetic_fallback"
         return _apply_what_if_deltas(blended.head(horizon_hours).copy(), temp_delta_c, humidity_delta_pct), source

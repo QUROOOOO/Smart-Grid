@@ -1,3 +1,5 @@
+import { API_BASE_URL, USE_MOCK_DATA } from "../config";
+import cea2026Data from "../data/cea2026Data.json";
 import {
   HealthResponse,
   RegionsResponse,
@@ -21,14 +23,12 @@ import {
   CarbonScorecardSummary,
 } from "../types/api";
 
-const DEFAULT_BASE_URL = "http://localhost:8000";
 const REQUEST_TIMEOUT = 5000;
 
 class ApiClient {
   private baseUrl: string;
   private mode: ApiMode;
   private onModeChange?: (mode: ApiMode) => void;
-  private abortController: AbortController | null = null;
 
   constructor(config: ApiClientConfig) {
     this.baseUrl = config.baseUrl;
@@ -51,13 +51,13 @@ class ApiClient {
     url: string,
     options: RequestInit = {}
   ): Promise<T> {
-    this.abortController = new AbortController();
-    const timeoutId = setTimeout(() => this.abortController?.abort(), REQUEST_TIMEOUT);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
     try {
       const response = await fetch(url, {
         ...options,
-        signal: this.abortController.signal,
+        signal: controller.signal,
         headers: {
           "Content-Type": "application/json",
           ...options.headers,
@@ -80,12 +80,13 @@ class ApiClient {
   }
 
   async health(): Promise<HealthResponse> {
-    if (this.mode === "mock") {
+    if (USE_MOCK_DATA) {
+      this.setMode("mock");
       return this.mockHealth();
     }
     try {
       const result = await this.tryLiveApi<HealthResponse>("/api/v1/health");
-      if (this.mode !== "live") this.setMode("live");
+      this.setMode("live");
       return result;
     } catch {
       this.setMode("mock");
@@ -266,47 +267,59 @@ class ApiClient {
   }
 
   private mockCeaSummary(entity: string): CEASummaryResponse {
-    const months = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08"];
-    const monthlySeries: MonthlyCEARecord[] = months.map((m, i) => {
-      const peaks: Record<string, number> = {
-        "2026-01": 245444, "2026-02": 244209, "2026-03": 238379, "2026-04": 256117,
-        "2026-05": 270832, "2026-06": 264768, "2026-07": 270209, "2026-08": 258276,
-      };
-      const met: Record<string, number> = {
-        "2026-01": 245416, "2026-02": 244206, "2026-03": 238378, "2026-04": 256117,
-        "2026-05": 270820, "2026-06": 264768, "2026-07": 270203, "2026-08": 258270,
-      };
-      const peak = peaks[m] || 245000;
-      const peakMet = met[m] || 245000;
-      return {
-        month: m,
-        month_label: new Date(m + "-01").toLocaleString("en-US", { month: "long", year: "numeric" }),
-        peak_demand_mw: peak,
-        peak_met_mw: peakMet,
-        demand_not_met_mw: peak - peakMet,
-        demand_not_met_pct: ((peak - peakMet) / peak) * 100,
-        source_file: `CEA_${m}.pdf`,
-      };
-    });
+    const allIndiaSeries: MonthlyCEARecord[] = cea2026Data.all_india_trend.map((t) => ({
+      month: t.month,
+      month_label: new Date(t.month + "-01").toLocaleString("en-US", { month: "long", year: "numeric" }),
+      peak_demand_mw: t.peak_demand_mw,
+      peak_met_mw: t.peak_met_mw,
+      demand_not_met_mw: t.deficit_mw,
+      demand_not_met_pct: t.peak_demand_mw > 0 ? (t.deficit_mw / t.peak_demand_mw) * 100 : 0,
+      source_file: `CEA_${t.month}.pdf`,
+    }));
+
+    const stateRecs = cea2026Data.state_records.filter(
+      (r) => r.state.toLowerCase() === entity.replace(/_/g, " ").toLowerCase()
+    );
+    const monthlySeries: MonthlyCEARecord[] = stateRecs.length
+      ? stateRecs.map((r) => ({
+          month: r.month,
+          month_label: new Date(r.month + "-01").toLocaleString("en-US", { month: "long", year: "numeric" }),
+          peak_demand_mw: r.peak_demand_mw,
+          peak_met_mw: r.peak_met_mw,
+          demand_not_met_mw: r.deficit_mw,
+          demand_not_met_pct: r.deficit_pct,
+          source_file: `CEA_${r.month}.pdf`,
+        }))
+      : allIndiaSeries;
+
+    const topShortages = [...cea2026Data.state_records]
+      .sort((a, b) => b.deficit_mw - a.deficit_mw)
+      .slice(0, 15)
+      .map((r) => ({
+        month: r.month,
+        entity_id: r.state,
+        entity_name: r.state,
+        region: r.region,
+        peak_demand_mw: r.peak_demand_mw,
+        peak_met_mw: r.peak_met_mw,
+        demand_not_met_mw: r.deficit_mw,
+        demand_not_met_pct: r.deficit_pct,
+      }));
 
     return {
       entity_id: entity,
-      entity_name: entity === "All_India" ? "All India" : entity,
-      level: entity === "All_India" ? "national" : entity.includes("Region") ? "region" : "state",
+      entity_name: entity === "All_India" ? "All India" : entity.replace(/_/g, " "),
+      level: entity === "All_India" ? "national" : ["NR", "WR", "SR", "ER", "NER"].includes(entity) ? "region" : "state",
       monthly_series: monthlySeries,
       regional_diversity: [
-        { region: "NR", peak_demand_mw: 76000, diversity_factor: 0.92 },
-        { region: "WR", peak_demand_mw: 72000, diversity_factor: 0.94 },
-        { region: "SR", peak_demand_mw: 65000, diversity_factor: 0.96 },
-        { region: "ER", peak_demand_mw: 30000, diversity_factor: 0.98 },
-        { region: "NER", peak_demand_mw: 3500, diversity_factor: 0.99 },
+        { region: "NR", peak_demand_mw: 95048, diversity_factor: 0.92 },
+        { region: "WR", peak_demand_mw: 83081, diversity_factor: 0.94 },
+        { region: "SR", peak_demand_mw: 74473, diversity_factor: 0.96 },
+        { region: "ER", peak_demand_mw: 35916, diversity_factor: 0.98 },
+        { region: "NER", peak_demand_mw: 4308, diversity_factor: 0.99 },
       ],
-      top_shortage_events: [
-        { month: "2026-05", entity_id: "Uttar Pradesh", entity_name: "Uttar Pradesh", region: "NR", peak_demand_mw: 31824, peak_met_mw: 31824, demand_not_met_mw: 0, demand_not_met_pct: 0 },
-        { month: "2026-06", entity_id: "Punjab", entity_name: "Punjab", region: "NR", peak_demand_mw: 17672, peak_met_mw: 17017, demand_not_met_mw: 655, demand_not_met_pct: 3.7 },
-        { month: "2026-04", entity_id: "Uttar Pradesh", entity_name: "Uttar Pradesh", region: "NR", peak_demand_mw: 29932, peak_met_mw: 29475, demand_not_met_mw: 457, demand_not_met_pct: 1.5 },
-      ],
-      data_quality_notes: ["CEA data covers Jan-Aug 2026", "All 36 states/UTs tracked", "Regional diversity calculated from non-coincident peaks"],
+      top_shortage_events: topShortages,
+      data_quality_notes: ["CEA data covers Jan–Aug 2026", "All 36 states/UTs tracked", "Regional diversity calculated from non-coincident peaks"],
     };
   }
 
@@ -457,7 +470,7 @@ class ApiClient {
       horizon_hours: request.horizon_hours,
       weather_source: useLiveWeather ? "mock_live_weather" : "mock_baseline",
       weather_location: request.entity === "All_India" ? "All India (5-Region Composite)" : request.entity,
-      weather_api_url: "https://api.open-meteo.com/v1/forecast?latitude=23.26&longitude=77.41&hourly=temperature_2m,relative_humidity_2m,precipitation&timezone=Asia%2FKolkata",
+      weather_api_url: "https://open-meteo.com/en/docs#latitude=23.26&longitude=77.41&hourly=temperature_2m,relative_humidity_2m,precipitation&timezone=Asia%2FKolkata",
       is_weekend_mode: forceWeekend,
       temp_delta_c: request.temp_delta_c,
       humidity_delta_pct: request.humidity_delta_pct,
@@ -653,8 +666,8 @@ let apiClientInstance: ApiClient | null = null;
 export function createApiClient(config?: Partial<ApiClientConfig>): ApiClient {
   if (!apiClientInstance) {
     apiClientInstance = new ApiClient({
-      baseUrl: config?.baseUrl || DEFAULT_BASE_URL,
-      mode: config?.mode || "live",
+      baseUrl: config?.baseUrl || API_BASE_URL,
+      mode: config?.mode || (USE_MOCK_DATA ? "mock" : "live"),
       onModeChange: config?.onModeChange,
     });
   }

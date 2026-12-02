@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
@@ -14,7 +15,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBRegressor
 
-from backend.config import ALL_MACRO_ENTITIES, CRITICAL_UTILIZATION_THRESHOLD, REGIONS
+from backend.config import ALL_MACRO_ENTITIES, CRITICAL_UTILIZATION_THRESHOLD, DATA_CACHE_DIR, REGIONS
 from backend.features import FEATURE_COLUMNS, build_single_step_feature_row, create_features
 from backend.load_generator import get_entity_calibration_ratio
 from backend.weather_client import fetch_forecast_weather
@@ -84,6 +85,7 @@ class GridForecasterRegistry:
     """Manages trained XGBoost models, baseline evaluations, and recursive forecasts for all regions."""
 
     SPLIT_TIMESTAMP = pd.Timestamp("2026-07-16 00:00:00")
+    MODEL_CACHE_PATH = DATA_CACHE_DIR / "trained_models_v2.joblib"
 
     def __init__(self) -> None:
         self.initialized: bool = False
@@ -92,7 +94,7 @@ class GridForecasterRegistry:
         self.models: dict[str, XGBRegressor] = {}
         self.metrics_reports: dict[str, dict[str, Any]] = {}
         self.residual_quantiles: dict[str, tuple[float, float]] = {}
-        self.history_tails: dict[str, tuple[list[float], list[float]]] = {}
+        self.history_tails: dict[str, tuple[list[float], list[float], list[str]]] = {}
         self.capacity_refs: dict[str, float] = {}
 
     def initialize(self, cea_data: dict[str, Any], dataset_df: pd.DataFrame) -> None:
@@ -104,8 +106,38 @@ class GridForecasterRegistry:
         self.history_tails.clear()
         self.capacity_refs.clear()
 
+        if self.MODEL_CACHE_PATH.exists():
+            try:
+                cached = joblib.load(self.MODEL_CACHE_PATH)
+                if cached.get("dataset_rows") == int(len(dataset_df)):
+                    self.models = cached["models"]
+                    self.metrics_reports = cached["metrics_reports"]
+                    self.residual_quantiles = cached["residual_quantiles"]
+                    self.history_tails = cached["history_tails"]
+                    self.capacity_refs = cached["capacity_refs"]
+                    self.initialized = True
+                    return
+            except Exception:
+                pass
+
         for region in ALL_MACRO_ENTITIES:
             self._train_region(region)
+
+        try:
+            joblib.dump(
+                {
+                    "dataset_rows": int(len(dataset_df)),
+                    "models": self.models,
+                    "metrics_reports": self.metrics_reports,
+                    "residual_quantiles": self.residual_quantiles,
+                    "history_tails": self.history_tails,
+                    "capacity_refs": self.capacity_refs,
+                },
+                self.MODEL_CACHE_PATH,
+                compress=3,
+            )
+        except Exception:
+            pass
         self.initialized = True
 
     def _train_region(self, region: str) -> None:
@@ -230,10 +262,12 @@ class GridForecasterRegistry:
         prod_model.fit(X_full, y_full)
         self.models[region] = prod_model
 
-        # Store trailing 168h loads & 24h temps for recursive seeding
+        # Store trailing 360h (15 days) loads, temps & timestamps for phase-aligned recursive seeding
+        tail_df = reg_raw.tail(360)
         self.history_tails[region] = (
-            reg_raw["load_mw"].tail(168).astype(float).tolist(),
-            reg_raw["temperature_2m"].tail(24).astype(float).tolist(),
+            tail_df["load_mw"].astype(float).tolist(),
+            tail_df["temperature_2m"].astype(float).tolist(),
+            pd.to_datetime(tail_df["timestamp"]).dt.strftime("%Y-%m-%d %H:%M:%S").tolist(),
         )
         max_cea_peak = max(
             float(rec["peak_demand_mw"])
@@ -262,9 +296,7 @@ class GridForecasterRegistry:
         model = self.models[parent_region]
         q10, q90 = self.residual_quantiles[parent_region]
 
-        hist_loads_orig, hist_temps_orig = self.history_tails[parent_region]
-        history_loads = list(hist_loads_orig)
-        recent_temps = list(hist_temps_orig)
+        hist_loads_orig, hist_temps_orig, hist_ts_orig = self.history_tails[parent_region]
 
         weather_df, weather_source = fetch_forecast_weather(
             entity_id,
@@ -273,6 +305,34 @@ class GridForecasterRegistry:
             humidity_delta_pct=humidity_delta_pct,
             use_live_weather=use_live_weather,
         )
+
+        # Align the 168-hour seed window so lag_1h, lag_24h, lag_168h match the exact IST hour
+        # of the first forecast step (eliminates diurnal phase shift) and day-type profile.
+        first_ts = pd.Timestamp(weather_df["timestamp"].iloc[0])
+        target_prev_hour = (first_ts.hour - 1) % 24
+        parsed_ts = [pd.Timestamp(t) for t in hist_ts_orig]
+
+        end_idx = len(hist_loads_orig) - 1
+        for idx in range(len(parsed_ts) - 1, 167, -1):
+            t_cand = parsed_ts[idx]
+            if t_cand.hour != target_prev_hour:
+                continue
+            if is_weekend and t_cand.dayofweek == 6:
+                end_idx = idx
+                break
+            if not is_weekend and t_cand.dayofweek < 5:
+                end_idx = idx
+                break
+        else:
+            # Fallback: match hour regardless of day-of-week
+            for idx in range(len(parsed_ts) - 1, 167, -1):
+                if parsed_ts[idx].hour == target_prev_hour:
+                    end_idx = idx
+                    break
+
+        start_idx = max(0, end_idx - 167)
+        history_loads = list(hist_loads_orig[start_idx : end_idx + 1])
+        recent_temps = list(hist_temps_orig[max(0, end_idx - 23) : end_idx + 1])
 
         # Parent region capacity reference and entity-scaled capacity reference
         parent_cap_mw = self.capacity_refs[parent_region]
@@ -343,7 +403,7 @@ class GridForecasterRegistry:
             w_lon = r_meta["lon"]
 
         weather_api_url = (
-            f"https://api.open-meteo.com/v1/forecast?latitude={w_lat}&longitude={w_lon}"
+            f"https://open-meteo.com/en/docs#latitude={w_lat}&longitude={w_lon}"
             "&hourly=temperature_2m,relative_humidity_2m,precipitation&timezone=Asia%2FKolkata"
         )
 

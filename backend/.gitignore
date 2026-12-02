@@ -6,4 +6,5 @@ venv/
 .pytest_cache/
 data_cache/*.csv
 data_cache/weather_*.json
+data_cache/*.joblib
 .env

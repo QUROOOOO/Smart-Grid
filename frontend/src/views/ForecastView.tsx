@@ -243,9 +243,23 @@ export function ForecastView() {
   const weatherSource = forecast?.weather_source ?? "unknown";
   const isOpenMeteoLive = weatherSource === "open_meteo_live";
   const currentPoint = points[0];
+  const yAxisConfig = useMemo(() => {
+    if (!capacityRef) {
+      return { domain: ["auto", "auto"] as [string, string], ticks: undefined as number[] | undefined };
+    }
+    const step = capacityRef >= 100000 ? 25000 : capacityRef >= 20000 ? 5000 : 1000;
+    const minObserved = points.length ? Math.min(...points.map((p) => p.lower_bound_mw)) : capacityRef * 0.5;
+    const maxObserved = points.length ? Math.max(...points.map((p) => p.upper_bound_mw)) : capacityRef;
+    const yMin = Math.floor(Math.min(capacityRef * 0.5, minObserved) / step) * step;
+    const yMax = Math.ceil(Math.max(capacityRef, peakThreshold, maxObserved) / step) * step;
+    const ticks: number[] = [];
+    for (let v = yMin; v <= yMax; v += step) ticks.push(v);
+    return { domain: [yMin, yMax] as [number, number], ticks };
+  }, [capacityRef, peakThreshold, points]);
+
   const openMeteoUrl =
     forecast?.weather_api_url ||
-    "https://api.open-meteo.com/v1/forecast?latitude=23.26&longitude=77.41&hourly=temperature_2m,relative_humidity_2m,precipitation&timezone=Asia%2FKolkata";
+    "https://open-meteo.com/en/docs#latitude=23.26&longitude=77.41&hourly=temperature_2m,relative_humidity_2m,precipitation&timezone=Asia%2FKolkata";
 
   return (
     <div className="space-y-5 m3-stagger">
@@ -406,7 +420,8 @@ export function ForecastView() {
                   axisLine={false}
                   width={52}
                   tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`}
-                  domain={["auto", "auto"]}
+                  domain={yAxisConfig.domain}
+                  ticks={yAxisConfig.ticks}
                 />
                 <Tooltip content={<ChartTooltip />} cursor={{ stroke: theme.brand, strokeDasharray: "3 4" }} />
                 {windows.peak && (
@@ -433,7 +448,6 @@ export function ForecastView() {
                     stroke={theme.muted}
                     strokeDasharray="4 4"
                     strokeWidth={1.5}
-                    ifOverflow="extendDomain"
                   />
                 )}
                 <Area
