@@ -555,24 +555,11 @@ export function ForecastView() {
                   <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-inkMuted">
                     {forecast?.weather_location || (entity === "All_India" ? "All India (Composite)" : entity)}
                   </span>
-                  <span className="text-[10px] font-semibold text-tertiary">
-                    {weatherBuffering ? (
-                      "Syncing..."
-                    ) : isOpenMeteoLive ? (
-                      <a
-                        href={openMeteoUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 underline decoration-tertiary/50 underline-offset-2 hover:text-ink"
-                        title="Open live Open-Meteo Forecast API feed"
-                      >
-                        Open-Meteo Live
-                        <ExternalLink className="h-2.5 w-2.5" />
-                      </a>
-                    ) : (
-                      "Cached / Fallback"
-                    )}
-                  </span>
+                  {(weatherBuffering || !isOpenMeteoLive) && (
+                    <span className="text-[10px] font-semibold text-tertiary">
+                      {weatherBuffering ? "Syncing..." : "Cached / Fallback"}
+                    </span>
+                  )}
                 </div>
                 {weatherBuffering ? (
                   <div className="mt-2.5 flex items-center gap-2 py-2 text-xs text-inkSecondary">
