@@ -17,6 +17,7 @@ from backend.config import (
     DATA_CACHE_DIR,
     REGION_ORDER,
     REGIONS,
+    STATE_BY_ID,
 )
 
 HOURLY_VARS = (
@@ -46,18 +47,33 @@ _FALLBACK_CLIMATE = {
 }
 
 
+def _resolve_weather_meta(entity_id: str) -> tuple[float, float, str, int]:
+    """Return (lat, lon, parent_region_for_climate, seed) for any region or state."""
+    if entity_id in REGIONS:
+        r = REGIONS[entity_id]
+        return float(r["lat"]), float(r["lon"]), entity_id, int(r["seed"])
+    if entity_id in STATE_BY_ID:
+        st = STATE_BY_ID[entity_id]
+        parent = st["region"]
+        seed = REGIONS[parent]["seed"] + (abs(hash(entity_id)) % 100)
+        return float(st["lat"]), float(st["lon"]), parent, seed
+    r = REGIONS["All_India"]
+    return float(r["lat"]), float(r["lon"]), "NR", int(r["seed"])
+
+
 def synthesize_fallback_weather(
     region: str,
     start_ts: str | pd.Timestamp,
     periods: int,
 ) -> pd.DataFrame:
-    """Generate realistic deterministic Indian regional hourly weather if Open-Meteo is unreachable."""
+    """Generate realistic deterministic Indian regional/state hourly weather if Open-Meteo is unreachable."""
     if region == "All_India":
         dfs = [synthesize_fallback_weather(r, start_ts, periods) for r in REGION_ORDER]
         return _blend_all_india_weather(dfs)
 
-    cfg = _FALLBACK_CLIMATE[region]
-    seed = REGIONS[region]["seed"] + 500
+    _, _, climate_region, base_seed = _resolve_weather_meta(region)
+    cfg = _FALLBACK_CLIMATE[climate_region]
+    seed = base_seed + 500
     rng = np.random.default_rng(seed)
 
     times = pd.date_range(start=start_ts, periods=periods, freq="h")
@@ -173,13 +189,19 @@ def fetch_forecast_weather(
     horizon_hours: int = 48,
     temp_delta_c: float = 0.0,
     humidity_delta_pct: float = 0.0,
+    use_live_weather: bool = True,
 ) -> tuple[pd.DataFrame, str]:
     """Fetch upcoming hourly forecast weather (or What-If perturbed weather) for a region."""
+    if not use_live_weather:
+        start_ist = pd.Timestamp.now(tz="Asia/Kolkata").tz_localize(None).floor("h")
+        df_base = synthesize_fallback_weather(region, start_ist, horizon_hours)
+        return _apply_what_if_deltas(df_base, temp_delta_c, humidity_delta_pct), "synthetic_baseline"
+
     if region == "All_India":
         regional_dfs = []
         sources = []
         for r in REGION_ORDER:
-            df_r, src_r = fetch_forecast_weather(r, horizon_hours, 0.0, 0.0)
+            df_r, src_r = fetch_forecast_weather(r, horizon_hours, 0.0, 0.0, use_live_weather=True)
             regional_dfs.append(df_r)
             sources.append(src_r)
         blended = _blend_all_india_weather(regional_dfs)
@@ -195,10 +217,10 @@ def fetch_forecast_weather(
         out = cached_df.head(horizon_hours).copy()
         return _apply_what_if_deltas(out, temp_delta_c, humidity_delta_pct), source
 
-    meta = REGIONS[region]
+    meta_lat, meta_lon, _, _ = _resolve_weather_meta(region)
     url = (
         "https://api.open-meteo.com/v1/forecast"
-        f"?latitude={meta['lat']}&longitude={meta['lon']}"
+        f"?latitude={meta_lat}&longitude={meta_lon}"
         f"&hourly={HOURLY_VARS}&forecast_days={forecast_days}&timezone=Asia%2FKolkata"
     )
     try:

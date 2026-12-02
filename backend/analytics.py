@@ -186,6 +186,7 @@ def compute_carbon_abatement_scorecard(
     shiftable_pct: float = 25.0,
     solar_capacity_mw: float = 2.0,
     battery_capacity_mwh: float = 4.0,
+    efficiency_gain_pct: float = 0.0,
     base_tariff_inr: float = 7.50,
 ) -> dict[str, Any]:
     """Simulate industrial load-shifting + solar + BESS vs unoptimized grid draw to score CO2 abatement."""
@@ -246,10 +247,11 @@ def compute_carbon_abatement_scorecard(
     total_opt_cost = 0.0
     breakdown: list[dict[str, Any]] = []
 
+    eff_scale = max(0.0, 1.0 - efficiency_gain_pct / 100.0)
     for idx, m in enumerate(hourly_meta):
         hour = m["ts"].hour
         base_mw = facility_mw
-        target_mw = shifted_profile[idx]
+        target_mw = shifted_profile[idx] * eff_scale
 
         # Behind-the-meter rooftop solar generation (1 MWh/MWp scaled to radiation)
         solar_gen_mw = solar_capacity_mw * min(0.92, max(0.0, m["radiation"] / 850.0))

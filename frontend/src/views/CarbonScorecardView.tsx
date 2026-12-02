@@ -29,6 +29,21 @@ const ENTITY_OPTIONS = [
   { value: "SR", label: "Southern Region" },
   { value: "ER", label: "Eastern Region" },
   { value: "NER", label: "North-Eastern Region" },
+  { value: "Karnataka", label: "Karnataka" },
+  { value: "Maharashtra", label: "Maharashtra" },
+  { value: "Gujarat", label: "Gujarat" },
+  { value: "Tamil Nadu", label: "Tamil Nadu" },
+  { value: "Uttar Pradesh", label: "Uttar Pradesh" },
+  { value: "Rajasthan", label: "Rajasthan" },
+  { value: "Madhya Pradesh", label: "Madhya Pradesh" },
+  { value: "Andhra Pradesh", label: "Andhra Pradesh" },
+  { value: "Telangana", label: "Telangana" },
+  { value: "Punjab", label: "Punjab" },
+  { value: "Haryana", label: "Haryana" },
+  { value: "West Bengal", label: "West Bengal" },
+  { value: "Delhi", label: "Delhi" },
+  { value: "Bihar", label: "Bihar" },
+  { value: "Odisha", label: "Odisha" },
 ];
 
 const OM_FACTOR = 0.963;
@@ -78,6 +93,7 @@ export function CarbonScorecardView() {
           shiftable_pct: shiftablePct,
           solar_capacity_mw: solarCapacityMw,
           battery_capacity_mwh: batteryCapacityMwh,
+          efficiency_gain_pct: efficiencyPct,
           base_tariff_inr: baseTariff,
         };
         const result = await apiClient.carbonScorecard(request);
@@ -99,6 +115,7 @@ export function CarbonScorecardView() {
       shiftablePct,
       solarCapacityMw,
       batteryCapacityMwh,
+      efficiencyPct,
       baseTariff,
     ]
   );
@@ -114,27 +131,34 @@ export function CarbonScorecardView() {
   const abatementBreakdown = useMemo(() => {
     if (!summary) return [];
     const baseline = summary.baseline_emissions_tco2;
-    const peakShaving = baseline * 0.3 * (shiftablePct / 100) * OM_FACTOR * 0.4;
-    const renewableShift = baseline * 0.2 * (solarCapacityMw / (facilityMw || 1)) * CM_FACTOR;
-    const efficiencyGain = baseline * (efficiencyPct / 100) * WA_FACTOR;
+    const rawPeak = baseline * 0.3 * (shiftablePct / 100) * OM_FACTOR * 0.4;
+    const rawRen = baseline * 0.2 * (solarCapacityMw / (facilityMw || 1)) * CM_FACTOR;
+    const rawEff = baseline * (efficiencyPct / 100) * WA_FACTOR;
+    const rawTotal = rawPeak + rawRen + rawEff;
+    const targetTotal = summary.abated_tco2;
+    const scale = rawTotal > 0 ? targetTotal / rawTotal : 0;
+
+    const peakShaving = rawPeak * scale;
+    const renewableShift = rawRen * scale;
+    const efficiencyGain = rawEff * scale;
     const total = peakShaving + renewableShift + efficiencyGain;
     return [
       {
         name: "Peak Shaving",
         value: peakShaving,
-        color: theme.brand,
+        color: theme.warning,
         fullName: `Peak Shaving · ${OM_FACTOR} tCO₂/MWh`,
       },
       {
         name: "Renewable Shift",
         value: renewableShift,
-        color: theme.brandBright,
+        color: theme.tertiary,
         fullName: `Renewable Substitution · ${CM_FACTOR} tCO₂/MWh`,
       },
       {
         name: "Efficiency Gain",
         value: efficiencyGain,
-        color: theme.brandVivid,
+        color: theme.brand,
         fullName: `Efficiency Gain · ${WA_FACTOR} tCO₂/MWh`,
       },
     ].map((item) => ({ ...item, pct: total > 0 ? (item.value / total) * 100 : 0 }));
@@ -151,9 +175,6 @@ export function CarbonScorecardView() {
             CEA CO₂ Baseline Database v22.0 · FY 2025–26 emission factors
           </p>
         </div>
-        <Badge variant={apiMode === "live" ? "success" : "warning"}>
-          {apiMode === "live" ? "LIVE API" : "MOCK MODE"}
-        </Badge>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -175,7 +196,8 @@ export function CarbonScorecardView() {
           label="Abated CO₂"
           value={formatNumber(summary?.abated_tco2 ?? 0, 2)}
           unit="tCO₂/day"
-          emphasis="default"
+          emphasis="brand"
+          info="Total carbon emissions prevented each day by shifting load to cleaner hours and using solar."
           hint={`${formatPercentage(abatementPct)} below baseline`}
           icon={<Zap className="h-5 w-5" />}
         />
@@ -183,6 +205,7 @@ export function CarbonScorecardView() {
           label="Sustainability Grade"
           value={grade}
           emphasis="obsidian"
+          info="A–D rating based on how much CO₂ your facility cuts compared to an unoptimized baseline."
           hint="CEA weighted-average basis"
         />
       </div>
@@ -364,7 +387,7 @@ export function CarbonScorecardView() {
               <div>
                 <p className="text-xs text-inkMuted">Vehicles Removed (Daily)</p>
                 <p className="num-tabular text-xl font-semibold text-ink">
-                  {formatNumber(summary?.coal_avoided_tonnes ?? 0)}
+                  {formatNumber(Math.round((summary?.abated_tco2 ?? 0) / 0.0126))}
                 </p>
               </div>
             </div>

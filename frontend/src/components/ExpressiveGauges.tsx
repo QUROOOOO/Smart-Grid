@@ -86,13 +86,13 @@ export function CircularTickRing({
         />
       </svg>
 
-      <div className="relative z-10 flex flex-col items-center text-center">
-        <span className="display-figure text-3xl leading-none text-ink">
+      <div className="relative z-10 flex flex-col items-center text-center text-current">
+        <span className="display-figure text-3xl leading-none">
           {pct.toFixed(0)}
-          <span className="ml-0.5 text-base font-bold text-inkMuted">%</span>
+          <span className="ml-0.5 text-base font-bold opacity-65">%</span>
         </span>
-        {label && <span className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-inkSecondary">{label}</span>}
-        {caption && <span className="mt-0.5 max-w-[9rem] text-[11px] leading-tight text-inkMuted">{caption}</span>}
+        {label && <span className="mt-1 text-[11px] font-semibold uppercase tracking-wider opacity-85">{label}</span>}
+        {caption && <span className="mt-0.5 max-w-[9rem] text-[11px] leading-tight opacity-65">{caption}</span>}
       </div>
     </div>
   );

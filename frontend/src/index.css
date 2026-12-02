@@ -7,6 +7,7 @@
    #081B26 dark) — never white text on bright blue. Surfaces stay icy white
    (light) or true obsidian black (dark).                                      */
 :root {
+  color-scheme: light;
   --canvas: 242 248 255;        /* #F2F8FF — icy white with 5% sky tint */
   --surface: 255 255 255;       /* #FFFFFF — pure white bento */
   --surface-tonal: 227 240 252; /* #E3F0FC — soft sky-tinted container */
@@ -14,13 +15,26 @@
 
   --brand: 62 184 255;          /* #3EB8FF — primary vivid sky blue */
   --brand-hover: 28 174 255;    /* #1CAEFF — deeper punchy hover */
-  --on-brand: 34 56 74;         /* #22384A — dark navy ink inside brand fills */
+  --on-brand: 18 38 54;         /* #122636 — high-contrast navy ink inside brand fills */
   --brand-container: 200 228 255;/* #C8E4FF — soft pastel container */
-  --on-brand-container: 34 56 74;/* #22384A — navy ink inside soft containers */
+  --on-brand-container: 18 38 54;/* #122636 — navy ink inside soft containers */
   --brand-vivid: 62 184 255;    /* alias — active strokes */
   --brand-bright: 62 184 255;   /* alias — series / gradients */
   --brand-wash: 227 240 252;    /* soft filled chips */
   --brand-rim: 34 56 74;        /* navy rim on filled pills */
+
+  /* M3 Expressive Semantic Accents (Eco/Solar Tertiary, Ramp Warning, Surge Critical) */
+  --tertiary: 5 150 105;              /* #059669 — emerald solar/abatement */
+  --tertiary-container: 209 250 229;  /* #D1FAE5 */
+  --on-tertiary-container: 6 78 59;   /* #064E3B */
+
+  --warning: 217 119 6;               /* #D97706 — amber ramp */
+  --warning-container: 254 243 199;   /* #FEF3C7 */
+  --on-warning-container: 120 53 15;  /* #78350F */
+
+  --critical: 225 29 72;              /* #E11D48 — coral surge/deficit */
+  --critical-container: 255 228 230;  /* #FFE4E6 */
+  --on-critical-container: 136 19 55; /* #881337 */
 
   --ink: 17 24 32;              /* #111820 */
   --ink-secondary: 34 56 74;    /* #22384A */
@@ -30,6 +44,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --canvas: 0 0 0;              /* #000000 — pure black */
   --surface: 14 14 17;          /* #0E0E11 — neutral obsidian cards */
   --surface-tonal: 23 23 27;    /* #17171B — neutral recessed */
@@ -44,6 +59,18 @@
   --brand-bright: 140 213 255;
   --brand-wash: 20 42 56;
   --brand-rim: 62 184 255;
+
+  --tertiary: 52 211 153;             /* #34D399 */
+  --tertiary-container: 6 78 59;      /* #064E3B */
+  --on-tertiary-container: 167 243 208; /* #A7F3D0 */
+
+  --warning: 251 191 36;              /* #FBBF24 */
+  --warning-container: 69 26 3;       /* #451A03 */
+  --on-warning-container: 253 230 138;/* #FDE68A */
+
+  --critical: 251 113 133;            /* #FB7185 */
+  --critical-container: 76 5 25;      /* #4C0519 */
+  --on-critical-container: 254 205 211;/* #FECDD3 */
 
   --ink: 250 250 250;           /* #FAFAFA */
   --ink-secondary: 176 184 193; /* #B0B8C1 */
@@ -103,6 +130,18 @@
     letter-spacing: -0.035em;
     font-variant-numeric: tabular-nums;
   }
+  /* Stacked M3 Expressive brand wordmark: tall GRID + edge-aligned wide PULSE */
+  .brand-grid {
+    font-family: "Bebas Neue", "Plus Jakarta Sans", sans-serif;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    line-height: 0.82;
+  }
+  .brand-pulse {
+    font-family: "Unbounded", "Plus Jakarta Sans", sans-serif;
+    font-weight: 700;
+    line-height: 1;
+  }
   /* Hairline ring used on bento cards instead of heavy borders */
   .ring-hairline {
     box-shadow: inset 0 0 0 1px rgb(var(--border));
@@ -141,11 +180,30 @@ input[type="range"] {
 @keyframes m3-rise {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(16px) scale(0.988);
   }
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+.m3-stagger > * {
+  animation: m3-rise 420ms cubic-bezier(0.34, 1.4, 0.5, 1) both;
+}
+.m3-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.m3-stagger > *:nth-child(2) { animation-delay: 45ms; }
+.m3-stagger > *:nth-child(3) { animation-delay: 90ms; }
+.m3-stagger > *:nth-child(4) { animation-delay: 135ms; }
+.m3-stagger > *:nth-child(5) { animation-delay: 180ms; }
+.m3-stagger > *:nth-child(6) { animation-delay: 225ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 .m3-stagger > * {

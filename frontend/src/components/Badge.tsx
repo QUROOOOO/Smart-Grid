@@ -10,10 +10,10 @@ export interface BadgeProps {
 export function Badge({ children, variant = "default", size = "md", className }: BadgeProps) {
   const variants = {
     default: "bg-surfaceTonal text-inkSecondary ring-1 ring-borderSubtle/60",
-    success: "bg-brandWash text-brand ring-1 ring-brand/20",
-    warning: "bg-brand text-onBrand ring-1 ring-brandHover/40",
-    danger: "bg-ink text-canvas ring-1 ring-ink/20",
-    info: "bg-brandWash text-brandVivid ring-1 ring-brand/15",
+    success: "bg-tertiaryContainer text-onTertiaryContainer ring-1 ring-tertiary/25",
+    warning: "bg-warningContainer text-onWarningContainer ring-1 ring-warning/25",
+    danger: "bg-criticalContainer text-onCriticalContainer ring-1 ring-critical/30",
+    info: "bg-brandWash text-onBrandContainer ring-1 ring-brand/25",
   };
 
   const sizes = {

@@ -21,6 +21,7 @@ import { Select } from "../components/Select";
 import { KPICard } from "../components/KPICard";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
+import { InfoTip } from "../components/InfoTip";
 import {
   formatMW,
   formatPercentage,
@@ -31,7 +32,7 @@ import {
   cn,
 } from "../lib/utils";
 import { useChartTheme } from "../lib/useChartTheme";
-import { Cloud, AlertTriangle, Zap, Moon, Loader2, RotateCcw, Droplets } from "lucide-react";
+import { Cloud, CloudRain, AlertTriangle, Zap, Moon, Loader2, RotateCcw, Droplets, Thermometer, ExternalLink } from "lucide-react";
 
 const REGION_OPTIONS = [
   { value: "All_India", label: "All India" },
@@ -78,6 +79,7 @@ function ChartTooltip({ active, payload }: any) {
         <p className="flex items-center gap-1.5 text-[11px] text-inkSecondary">
           <Cloud className="h-3 w-3" /> {point.temperature_c.toFixed(1)}°C
           <Droplets className="ml-2 h-3 w-3" /> {point.relative_humidity_pct.toFixed(0)}%
+          <CloudRain className="ml-2 h-3 w-3" /> {Number(point.precipitation_mm ?? 0).toFixed(2)} mm/h
         </p>
         <p className="flex items-center gap-1.5 text-[11px] text-inkSecondary">
           <Zap className="h-3 w-3" /> utilization {point.utilization_pct.toFixed(1)}%
@@ -100,7 +102,8 @@ export function ForecastView() {
   const [tempDelta, setTempDelta] = useState(0);
   const [humidityDelta, setHumidityDelta] = useState(0);
   const [isWeekend, setIsWeekend] = useState(false);
-  const [useLiveWeather, setUseLiveWeather] = useState(false);
+  const [useLiveWeather, setUseLiveWeather] = useState(true);
+  const [weatherBuffering, setWeatherBuffering] = useState(false);
   const [apiMode, setApiMode] = useState<"live" | "mock">("mock");
 
   const apiClient = useMemo(() => getApiClient(), []);
@@ -109,24 +112,40 @@ export function ForecastView() {
   const fetchForecast = useCallback(
     debounce(async () => {
       setLoading(true);
+      const startedAt = Date.now();
       try {
         const request: ForecastRequest = {
           entity,
           horizon_hours: horizonHours,
           temp_delta_c: tempDelta,
           humidity_delta_pct: humidityDelta,
+          is_weekend: isWeekend,
+          use_live_weather: useLiveWeather,
         };
         const data = await apiClient.forecast(request);
+        if (useLiveWeather) {
+          const elapsed = Date.now() - startedAt;
+          if (elapsed < 450) {
+            await new Promise((r) => setTimeout(r, 450 - elapsed));
+          }
+        }
         setForecast(data);
         setApiMode(apiClient.getMode());
       } catch (error) {
         console.error("Forecast error:", error);
       } finally {
         setLoading(false);
+        setWeatherBuffering(false);
       }
     }, 200),
-    [apiClient, entity, horizonHours, tempDelta, humidityDelta]
+    [apiClient, entity, horizonHours, tempDelta, humidityDelta, isWeekend, useLiveWeather]
   );
+
+  useEffect(() => {
+    if (useLiveWeather) {
+      setWeatherBuffering(true);
+    }
+  }, [entity, useLiveWeather]);
 
   useEffect(() => {
     fetchForecast();
@@ -150,6 +169,7 @@ export function ForecastView() {
         upper: p.upper_bound_mw,
         temperature_c: p.temperature_c,
         relative_humidity_pct: p.relative_humidity_pct,
+        precipitation_mm: p.precipitation_mm,
         utilization_pct: p.utilization_pct,
         is_flagged_peak: p.is_flagged_peak,
       })),
@@ -217,30 +237,28 @@ export function ForecastView() {
     setTempDelta(0);
     setHumidityDelta(0);
     setIsWeekend(false);
-    setUseLiveWeather(false);
+    setUseLiveWeather(true);
   };
+
+  const weatherSource = forecast?.weather_source ?? "unknown";
+  const isOpenMeteoLive = weatherSource === "open_meteo_live";
+  const currentPoint = points[0];
+  const openMeteoUrl =
+    forecast?.weather_api_url ||
+    "https://api.open-meteo.com/v1/forecast?latitude=23.26&longitude=77.41&hourly=temperature_2m,relative_humidity_2m,precipitation&timezone=Asia%2FKolkata";
 
   return (
     <div className="space-y-5 m3-stagger">
       <div className="flex flex-wrap items-end justify-between gap-4 px-1">
         <div>
           <h1 className="font-display text-[26px] font-extrabold tracking-tight text-ink">
-            Forecast & Weather Simulator
+            Forecast &amp; Weather Simulator
           </h1>
           <p className="mt-1 text-sm text-inkMuted">
-            24–168h load forecast with what-if weather perturbations
+            24–168h load forecast with live what-if weather perturbations
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant={apiMode === "live" ? "success" : "warning"} size="md" className="gap-1.5">
-            <span
-              className={cn(
-                "h-1.5 w-1.5 rounded-full",
-                apiMode === "live" ? "bg-brandBright" : "bg-inkMuted"
-              )}
-            />
-            {apiMode === "live" ? "LIVE API" : "MOCK MODE"}
-          </Badge>
           <Button variant="secondary" size="sm" onClick={fetchForecast} disabled={loading}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
             Refresh
@@ -275,7 +293,8 @@ export function ForecastView() {
           label="Optimal Charging Window"
           value={windows.optimal?.label ?? "—"}
           status="success"
-          emphasis="tonal"
+          emphasis="brand"
+          info="The 5-hour window with the lowest grid strain — best time to charge EVs or run heavy loads."
           icon={<Moon className="h-5 w-5" />}
           hint={windows.optimal ? `avg util ${windows.optimal.avgUtil.toFixed(1)}%` : undefined}
         />
@@ -284,44 +303,193 @@ export function ForecastView() {
           value={peakAlert ? "ACTIVE" : "CLEAR"}
           status={peakAlert ? "critical" : "success"}
           emphasis={peakAlert ? "obsidian" : "tonal"}
+          info="Triggers when predicted demand approaches or crosses the grid's safe peak threshold."
           icon={<AlertTriangle className="h-5 w-5" />}
           hint={`threshold ${formatMW(peakThreshold)}`}
         />
       </div>
 
-      <ExpressiveCard variant="tonal" padding="lg">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <CardLabel>What-If Console</CardLabel>
-            <p className="mt-1 font-display text-lg font-bold text-ink">Weather perturbation</p>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <ExpressiveCard variant="elevated" padding="lg" className="flex flex-col xl:col-span-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <CardLabel>Demand Trajectory</CardLabel>
+                {isOpenMeteoLive ? (
+                  <a
+                    href={openMeteoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full bg-tertiaryContainer px-2.5 py-0.5 text-[11px] font-semibold text-onTertiaryContainer transition-opacity hover:opacity-80"
+                    title="View live Open-Meteo API source"
+                  >
+                    Open-Meteo Live
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                ) : (
+                  <Badge variant={weatherSource.includes("fallback") ? "warning" : "default"}>
+                    {weatherSource === "synthetic_baseline"
+                      ? "Synthetic Baseline"
+                      : weatherSource === "synthetic_fallback"
+                      ? "Weather Fallback"
+                      : weatherSource === "mock_live_weather"
+                      ? "Mock Live Weather"
+                      : "Mock Baseline"}
+                  </Badge>
+                )}
+                {isWeekend && (
+                  <Badge variant="info">Weekend Profile</Badge>
+                )}
+              </div>
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <p className="font-display text-lg font-bold text-ink">
+                  {forecast?.entity_name ?? "Loading"} · {horizonHours}h horizon
+                </p>
+                {currentPoint && (
+                  <p className="font-mono text-xs text-inkMuted num-tabular">
+                    Now: {currentPoint.temperature_c.toFixed(1)}°C · {currentPoint.relative_humidity_pct.toFixed(0)}% RH ·{" "}
+                    {Math.round(currentPoint.shortwave_radiation_wm2)} W/m²
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-inkSecondary">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-4 rounded-full" style={{ background: theme.brand }} />
+                Predicted
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-4 rounded-full" style={{ background: theme.brandBright, opacity: 0.4 }} />
+                Confidence
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-4 rounded-full" style={{ background: theme.critical, opacity: 0.55 }} />
+                Peak window
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-4 rounded-full" style={{ background: theme.tertiary, opacity: 0.55 }} />
+                Optimal window
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-0 w-4 border-t-2 border-dashed" style={{ borderColor: theme.muted }} />
+                Threshold
+              </span>
+            </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={resetControls}>
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset
-          </Button>
-        </div>
 
-        <div className="mt-5 space-y-5">
-          <div className="space-y-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-inkMuted">
-              Region preset
-            </span>
-            <ConnectedButtonGroup
-              options={REGION_OPTIONS}
-              value={entity.startsWith("All_India") || REGION_OPTIONS.some((r) => r.value === entity) ? entity : ""}
-              onChange={(v) => setEntity(v)}
-              size="sm"
-              ariaLabel="Region preset"
-            />
+          <div className="relative mt-4 min-h-[320px] w-full flex-1 sm:min-h-[420px] xl:min-h-[500px]">
+            {loading && !forecast && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-surface/60 backdrop-blur-sm">
+                <Loader2 className="h-6 w-6 animate-spin text-brand" />
+              </div>
+            )}
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={chartData} margin={{ top: 12, right: 12, bottom: 4, left: 0 }}>
+                <defs>
+                  <linearGradient id="fcBand" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={theme.brandBright} stopOpacity={0.22} />
+                    <stop offset="100%" stopColor={theme.brandBright} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} stroke={theme.grid} strokeDasharray="2 6" />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fill: theme.muted, fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={{ stroke: theme.grid }}
+                  minTickGap={28}
+                  interval="preserveStartEnd"
+                />
+                <YAxis
+                  tick={{ fill: theme.muted, fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={false}
+                  width={52}
+                  tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`}
+                  domain={["auto", "auto"]}
+                />
+                <Tooltip content={<ChartTooltip />} cursor={{ stroke: theme.brand, strokeDasharray: "3 4" }} />
+                {windows.peak && (
+                  <ReferenceArea
+                    x1={windows.peak.x1}
+                    x2={windows.peak.x2}
+                    fill={theme.critical}
+                    fillOpacity={0.1}
+                    strokeOpacity={0}
+                  />
+                )}
+                {windows.optimal && (
+                  <ReferenceArea
+                    x1={windows.optimal.x1}
+                    x2={windows.optimal.x2}
+                    fill={theme.tertiary}
+                    fillOpacity={0.11}
+                    strokeOpacity={0}
+                  />
+                )}
+                {peakThreshold > 0 && (
+                  <ReferenceLine
+                    y={peakThreshold}
+                    stroke={theme.muted}
+                    strokeDasharray="4 4"
+                    strokeWidth={1.5}
+                    ifOverflow="extendDomain"
+                  />
+                )}
+                <Area
+                  type="monotone"
+                  dataKey="band"
+                  stroke="none"
+                  fill="url(#fcBand)"
+                  isAnimationActive={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="predicted"
+                  stroke={theme.brand}
+                  strokeWidth={2.5}
+                  dot={false}
+                  activeDot={{ r: 4, fill: theme.brand, stroke: theme.surface, strokeWidth: 2 }}
+                  isAnimationActive={false}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
           </div>
+        </ExpressiveCard>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <ExpressiveCard variant="tonal" padding="lg" className="flex flex-col justify-between xl:col-span-4">
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <CardLabel>What-If Console</CardLabel>
+                <p className="mt-1 font-display text-lg font-bold text-ink">Weather perturbation</p>
+              </div>
+              <Button variant="ghost" size="sm" onClick={resetControls}>
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset
+              </Button>
+            </div>
+
+            <div className="space-y-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-inkMuted">
+                Region preset
+              </span>
+              <ConnectedButtonGroup
+                options={REGION_OPTIONS}
+                value={entity.startsWith("All_India") || REGION_OPTIONS.some((r) => r.value === entity) ? entity : ""}
+                onChange={(v) => setEntity(v)}
+                size="sm"
+                ariaLabel="Region preset"
+              />
+            </div>
+
             <Select
               label="Entity"
               value={entity}
               onChange={(e) => setEntity(e.target.value)}
               options={[...REGION_OPTIONS, ...STATE_OPTIONS]}
             />
+
             <WavySlider
               label="Forecast Horizon"
               value={horizonHours}
@@ -351,7 +519,7 @@ export function ForecastView() {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="mt-5 grid grid-cols-1 gap-2.5">
             <ExpressiveSwitch
               checked={isWeekend}
               onChange={setIsWeekend}
@@ -360,124 +528,80 @@ export function ForecastView() {
             />
             <ExpressiveSwitch
               checked={useLiveWeather}
-              onChange={setUseLiveWeather}
+              onChange={(checked) => {
+                if (checked) setWeatherBuffering(true);
+                setUseLiveWeather(checked);
+              }}
               label="Live Weather"
-              description="Use latest weather observations"
+              description="Pull real-time Open-Meteo observations"
             />
+            {useLiveWeather ? (
+              <div className="rounded-2xl border border-borderSubtle/70 bg-surface/80 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-inkMuted">
+                    {forecast?.weather_location || (entity === "All_India" ? "All India (Composite)" : entity)}
+                  </span>
+                  <span className="text-[10px] font-semibold text-tertiary">
+                    {weatherBuffering ? (
+                      "Syncing..."
+                    ) : isOpenMeteoLive ? (
+                      <a
+                        href={openMeteoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 underline decoration-tertiary/50 underline-offset-2 hover:text-ink"
+                        title="Open live Open-Meteo Forecast API feed"
+                      >
+                        Open-Meteo Live
+                        <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    ) : (
+                      "Cached / Fallback"
+                    )}
+                  </span>
+                </div>
+                {weatherBuffering ? (
+                  <div className="mt-2.5 flex items-center gap-2 py-2 text-xs text-inkSecondary">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
+                    <span>Pulling live temperature, humidity &amp; precipitation...</span>
+                  </div>
+                ) : currentPoint ? (
+                  <div className="mt-2.5 grid grid-cols-3 gap-2">
+                    <div className="rounded-xl bg-surfaceTonal px-2.5 py-2">
+                      <p className="flex items-center gap-1 text-[10px] text-inkMuted">
+                        <Thermometer className="h-3 w-3 text-brand" /> Temp
+                      </p>
+                      <p className="mt-0.5 font-mono text-sm font-bold text-ink num-tabular">
+                        {currentPoint.temperature_c.toFixed(1)}°C
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-surfaceTonal px-2.5 py-2">
+                      <p className="flex items-center gap-1 text-[10px] text-inkMuted">
+                        <Droplets className="h-3 w-3 text-tertiary" /> Humidity
+                      </p>
+                      <p className="mt-0.5 font-mono text-sm font-bold text-ink num-tabular">
+                        {currentPoint.relative_humidity_pct.toFixed(0)}%
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-surfaceTonal px-2.5 py-2">
+                      <p className="flex items-center gap-1 text-[10px] text-inkMuted">
+                        <CloudRain className="h-3 w-3 text-inkSecondary" /> Precip
+                      </p>
+                      <p className="mt-0.5 font-mono text-sm font-bold text-ink num-tabular">
+                        {currentPoint.precipitation_mm.toFixed(2)} <span className="text-[10px] font-normal">mm/h</span>
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-borderSubtle/50 bg-surface/40 px-3 py-2 text-[11px] text-inkMuted">
+                Using offline synthetic weather baseline (toggle on for live Open-Meteo data).
+              </div>
+            )}
           </div>
-        </div>
-      </ExpressiveCard>
-
-      <ExpressiveCard variant="elevated" padding="lg">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <CardLabel>Demand Trajectory</CardLabel>
-            <p className="mt-1 font-display text-lg font-bold text-ink">
-              {forecast?.entity_name ?? "Loading"} · {horizonHours}h horizon
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-inkSecondary">
-            <span className="flex items-center gap-1.5">
-              <span className="h-2 w-4 rounded-full" style={{ background: theme.brand }} />
-              Predicted
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-2 w-4 rounded-full" style={{ background: theme.brandBright, opacity: 0.5 }} />
-              Confidence band
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span
-                className="h-2 w-4 rounded-full"
-                style={{ background: theme.ink, opacity: 0.45 }}
-              />
-              Peak window
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-0 w-4 border-t-2 border-dashed" style={{ borderColor: theme.muted }} />
-              Threshold
-            </span>
-          </div>
-        </div>
-
-        <div className="relative mt-4 h-[380px] w-full">
-          {loading && !forecast && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-surface/60 backdrop-blur-sm">
-              <Loader2 className="h-6 w-6 animate-spin text-brand" />
-            </div>
-          )}
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={chartData} margin={{ top: 12, right: 12, bottom: 4, left: 0 }}>
-              <defs>
-                <linearGradient id="fcBand" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={theme.brandBright} stopOpacity={0.22} />
-                  <stop offset="100%" stopColor={theme.brandBright} stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid vertical={false} stroke={theme.grid} strokeDasharray="2 6" />
-              <XAxis
-                dataKey="label"
-                tick={{ fill: theme.muted, fontSize: 11 }}
-                tickLine={false}
-                axisLine={{ stroke: theme.grid }}
-                minTickGap={28}
-                interval="preserveStartEnd"
-              />
-              <YAxis
-                tick={{ fill: theme.muted, fontSize: 11 }}
-                tickLine={false}
-                axisLine={false}
-                width={52}
-                tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`}
-                domain={["auto", "auto"]}
-              />
-              <Tooltip content={<ChartTooltip />} cursor={{ stroke: theme.brand, strokeDasharray: "3 4" }} />
-              {windows.peak && (
-                <ReferenceArea
-                  x1={windows.peak.x1}
-                  x2={windows.peak.x2}
-                  fill={theme.brand}
-                  fillOpacity={0.08}
-                  strokeOpacity={0}
-                />
-              )}
-              {windows.optimal && (
-                <ReferenceArea
-                  x1={windows.optimal.x1}
-                  x2={windows.optimal.x2}
-                  fill={theme.brandVivid}
-                  fillOpacity={0.08}
-                  strokeOpacity={0}
-                />
-              )}
-              {peakThreshold > 0 && (
-                <ReferenceLine
-                  y={peakThreshold}
-                  stroke={theme.muted}
-                  strokeDasharray="4 4"
-                  strokeWidth={1.5}
-                  ifOverflow="extendDomain"
-                />
-              )}
-              <Area
-                type="monotone"
-                dataKey="band"
-                stroke="none"
-                fill="url(#fcBand)"
-                isAnimationActive={false}
-              />
-              <Line
-                type="monotone"
-                dataKey="predicted"
-                stroke={theme.brand}
-                strokeWidth={2.5}
-                dot={false}
-                activeDot={{ r: 4, fill: theme.brand, stroke: theme.surface, strokeWidth: 2 }}
-                isAnimationActive={false}
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-      </ExpressiveCard>
+        </ExpressiveCard>
+      </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <ExpressiveCard variant="tonal" padding="md">
@@ -491,7 +615,10 @@ export function ForecastView() {
           </p>
         </ExpressiveCard>
         <ExpressiveCard variant="tonal" padding="md">
-          <CardLabel>Forecast Confidence</CardLabel>
+          <CardLabel>
+            Forecast Confidence
+            <InfoTip text="Shows how tight the AI's prediction range is at peak demand — smaller ± MW means higher certainty." />
+          </CardLabel>
           <p className="mt-2 font-display text-3xl font-extrabold tracking-tight text-ink num-tabular">
             ±{formatNumber(Math.round(confidence))}
             <span className="ml-1 text-sm font-semibold text-inkMuted">MW</span>

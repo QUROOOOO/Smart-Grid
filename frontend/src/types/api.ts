@@ -113,6 +113,8 @@ export interface ForecastRequest {
   horizon_hours: number;
   temp_delta_c: number;
   humidity_delta_pct: number;
+  is_weekend?: boolean;
+  use_live_weather?: boolean;
 }
 
 export interface ForecastPoint {
@@ -135,6 +137,9 @@ export interface ForecastResponse {
   parent_region: string;
   horizon_hours: number;
   weather_source: string;
+  weather_location?: string;
+  weather_api_url?: string;
+  is_weekend_mode?: boolean;
   temp_delta_c: number;
   humidity_delta_pct: number;
   capacity_reference_mw: number;
@@ -201,6 +206,7 @@ export interface CarbonScorecardRequest {
   shiftable_pct: number;
   solar_capacity_mw: number;
   battery_capacity_mwh: number;
+  efficiency_gain_pct?: number;
   base_tariff_inr: number;
 }
 

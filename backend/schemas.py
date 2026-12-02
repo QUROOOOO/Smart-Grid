@@ -121,6 +121,8 @@ class ForecastRequest(BaseModel):
     horizon_hours: int = Field(default=48, ge=6, le=168)
     temp_delta_c: float = Field(default=0.0, ge=-10.0, le=10.0)
     humidity_delta_pct: float = Field(default=0.0, ge=-30.0, le=30.0)
+    is_weekend: bool = Field(default=False, description="Force weekend load profile across the forecast horizon")
+    use_live_weather: bool = Field(default=True, description="Fetch live Open-Meteo weather observations")
 
 
 class ForecastPoint(BaseModel):
@@ -143,6 +145,9 @@ class ForecastResponse(BaseModel):
     parent_region: str
     horizon_hours: int
     weather_source: str
+    weather_location: str = ""
+    weather_api_url: str = ""
+    is_weekend_mode: bool = False
     temp_delta_c: float
     humidity_delta_pct: float
     capacity_reference_mw: float
@@ -209,6 +214,7 @@ class CarbonScorecardRequest(BaseModel):
     shiftable_pct: float = Field(default=25.0, ge=0.0, le=80.0)
     solar_capacity_mw: float = Field(default=2.0, ge=0.0, le=500.0)
     battery_capacity_mwh: float = Field(default=4.0, ge=0.0, le=1000.0)
+    efficiency_gain_pct: float = Field(default=0.0, ge=0.0, le=50.0)
     base_tariff_inr: float = Field(default=7.50, gt=0.5, le=30.0)
 
 

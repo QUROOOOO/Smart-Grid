@@ -371,26 +371,51 @@ class ApiClient {
     };
   }
 
-  private generateMockForecastPoints(entity: string, horizonHours: number, tempDelta: number, humidityDelta: number): ForecastPoint[] {
+  private generateMockForecastPoints(
+    entity: string,
+    horizonHours: number,
+    tempDelta: number,
+    humidityDelta: number,
+    forceWeekend: boolean = false,
+    useLiveWeather: boolean = true
+  ): ForecastPoint[] {
     const capacityRef = entity === "All_India" ? 280000 : 80000;
     const peakThreshold = capacityRef * 0.92;
     const now = new Date();
     now.setMinutes(0, 0, 0);
 
+    const entityWeatherBase: Record<string, { t: number; rh: number; precip: number; loc: string }> = {
+      All_India: { t: 28.4, rh: 63, precip: 0.12, loc: "All India (5-Region Composite)" },
+      NR: { t: 23.8, rh: 52, precip: 0.0, loc: "Northern Region (Delhi / NCR)" },
+      WR: { t: 29.6, rh: 68, precip: 0.18, loc: "Western Region (Mumbai / Surat Corridor)" },
+      SR: { t: 28.1, rh: 72, precip: 0.35, loc: "Southern Region (Bengaluru / Chennai Corridor)" },
+      ER: { t: 27.9, rh: 74, precip: 0.25, loc: "Eastern Region (Kolkata / Durgapur Corridor)" },
+      NER: { t: 22.4, rh: 81, precip: 0.60, loc: "North-Eastern Region (Guwahati)" },
+      Karnataka: { t: 25.4, rh: 68, precip: 0.20, loc: "Karnataka" },
+      Maharashtra: { t: 30.1, rh: 71, precip: 0.15, loc: "Maharashtra" },
+      Delhi: { t: 22.5, rh: 49, precip: 0.0, loc: "Delhi" },
+      "Tamil Nadu": { t: 29.8, rh: 76, precip: 0.45, loc: "Tamil Nadu" },
+      Kerala: { t: 28.9, rh: 84, precip: 0.85, loc: "Kerala" },
+      Gujarat: { t: 30.6, rh: 54, precip: 0.0, loc: "Gujarat" },
+    };
+    const wProfile = entityWeatherBase[entity] ?? { t: 27.5, rh: 64, precip: 0.1, loc: entity };
+
     return Array.from({ length: horizonHours }, (_, i) => {
       const hour = new Date(now.getTime() + i * 3600000);
       const h = hour.getHours();
-      const isWeekend = hour.getDay() === 0 || hour.getDay() === 6;
+      const isWeekend = forceWeekend || hour.getDay() === 0 || hour.getDay() === 6;
 
       let baseLoad = capacityRef * 0.65;
       if (h >= 6 && h <= 10) baseLoad += capacityRef * 0.15; // morning ramp
       if (h >= 18 && h <= 22) baseLoad += capacityRef * 0.25; // evening peak
       if (h >= 10 && h <= 16) baseLoad -= capacityRef * 0.1; // solar dip
+      if (isWeekend) baseLoad *= 0.91; // weekend industrial/commercial dip
 
+      const weatherWave = useLiveWeather ? Math.sin(((h + 2) / 24) * 2 * Math.PI) * 5.2 : Math.sin((h / 24) * 2 * Math.PI) * 4.5;
       const tempEffect = tempDelta * 1500;
       const humidityEffect = humidityDelta * 200;
 
-      const predicted = baseLoad + tempEffect + humidityEffect + (Math.random() - 0.5) * 5000;
+      const predicted = baseLoad + tempEffect + humidityEffect + (Math.random() - 0.5) * 3500;
       const lower = predicted - 8000 - i * 50;
       const upper = predicted + 8000 + i * 50;
 
@@ -399,11 +424,11 @@ class ApiClient {
         predicted_mw: Math.round(predicted),
         lower_bound_mw: Math.round(lower),
         upper_bound_mw: Math.round(upper),
-        temperature_c: 28 + tempDelta + Math.sin(h / 24 * 2 * Math.PI) * 5,
-        apparent_temp_c: 30 + tempDelta + Math.sin(h / 24 * 2 * Math.PI) * 5,
-        relative_humidity_pct: 65 + humidityDelta + Math.cos(h / 24 * 2 * Math.PI) * 15,
-        shortwave_radiation_wm2: h >= 6 && h <= 18 ? 600 * Math.sin((h - 6) / 12 * Math.PI) : 0,
-        precipitation_mm: 0,
+        temperature_c: (useLiveWeather ? wProfile.t : 27.0) + tempDelta + weatherWave,
+        apparent_temp_c: (useLiveWeather ? wProfile.t + 1.8 : 28.8) + tempDelta + weatherWave,
+        relative_humidity_pct: (useLiveWeather ? wProfile.rh : 60) + humidityDelta + Math.cos((h / 24) * 2 * Math.PI) * 15,
+        shortwave_radiation_wm2: h >= 6 && h <= 18 ? 600 * Math.sin(((h - 6) / 12) * Math.PI) : 0,
+        precipitation_mm: useLiveWeather ? Number((wProfile.precip * (1 + 0.3 * Math.sin(h))).toFixed(2)) : 0,
         utilization_pct: (predicted / capacityRef) * 100,
         is_flagged_peak: predicted >= peakThreshold,
       };
@@ -411,7 +436,16 @@ class ApiClient {
   }
 
   private mockForecast(request: ForecastRequest): ForecastResponse {
-    const points = this.generateMockForecastPoints(request.entity, request.horizon_hours, request.temp_delta_c, request.humidity_delta_pct);
+    const forceWeekend = Boolean(request.is_weekend);
+    const useLiveWeather = request.use_live_weather ?? true;
+    const points = this.generateMockForecastPoints(
+      request.entity,
+      request.horizon_hours,
+      request.temp_delta_c,
+      request.humidity_delta_pct,
+      forceWeekend,
+      useLiveWeather
+    );
     const predictedPeak = Math.max(...points.map(p => p.predicted_mw));
     const predictedPeakPoint = points.find(p => p.predicted_mw === predictedPeak)!;
     const capacityRef = request.entity === "All_India" ? 280000 : 80000;
@@ -421,7 +455,10 @@ class ApiClient {
       entity_name: request.entity === "All_India" ? "All India" : request.entity,
       parent_region: "All_India",
       horizon_hours: request.horizon_hours,
-      weather_source: "mock",
+      weather_source: useLiveWeather ? "mock_live_weather" : "mock_baseline",
+      weather_location: request.entity === "All_India" ? "All India (5-Region Composite)" : request.entity,
+      weather_api_url: "https://api.open-meteo.com/v1/forecast?latitude=23.26&longitude=77.41&hourly=temperature_2m,relative_humidity_2m,precipitation&timezone=Asia%2FKolkata",
+      is_weekend_mode: forceWeekend,
       temp_delta_c: request.temp_delta_c,
       humidity_delta_pct: request.humidity_delta_pct,
       capacity_reference_mw: capacityRef,
@@ -559,7 +596,8 @@ class ApiClient {
       const solarAvailable = Math.min(request.solar_capacity_mw, Math.max(0, 600 * Math.sin((hour - 6) / 12 * Math.PI) / 1000));
       const batteryAction = hour >= 18 && hour <= 22 ? -Math.min(request.battery_capacity_mwh / 4, shiftableMw) : 0;
 
-      const optimizedDraw = Math.max(0, request.facility_mw - solarAvailable + batteryAction);
+      const effScale = Math.max(0, 1 - (request.efficiency_gain_pct ?? 0) / 100);
+      const optimizedDraw = Math.max(0, request.facility_mw * effScale - solarAvailable + batteryAction);
       const optimizedEmissions = optimizedDraw * marginalEf;
 
       return {
@@ -616,7 +654,7 @@ export function createApiClient(config?: Partial<ApiClientConfig>): ApiClient {
   if (!apiClientInstance) {
     apiClientInstance = new ApiClient({
       baseUrl: config?.baseUrl || DEFAULT_BASE_URL,
-      mode: config?.mode || "mock",
+      mode: config?.mode || "live",
       onModeChange: config?.onModeChange,
     });
   }

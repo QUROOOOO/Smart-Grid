@@ -252,6 +252,8 @@ class GridForecasterRegistry:
         horizon_hours: int = 48,
         temp_delta_c: float = 0.0,
         humidity_delta_pct: float = 0.0,
+        is_weekend: bool = False,
+        use_live_weather: bool = True,
     ) -> dict[str, Any]:
         """Run recursive multi-step XGBoost load forecast for any region, All_India, or state."""
         parent_region, scale_ratio, latest_entity_peak = get_entity_calibration_ratio(
@@ -265,10 +267,11 @@ class GridForecasterRegistry:
         recent_temps = list(hist_temps_orig)
 
         weather_df, weather_source = fetch_forecast_weather(
-            parent_region,
+            entity_id,
             horizon_hours=horizon_hours,
             temp_delta_c=temp_delta_c,
             humidity_delta_pct=humidity_delta_pct,
+            use_live_weather=use_live_weather,
         )
 
         # Parent region capacity reference and entity-scaled capacity reference
@@ -293,7 +296,9 @@ class GridForecasterRegistry:
                 "wind_speed_10m": float(row["wind_speed_10m"]),
                 "shortwave_radiation": float(row["shortwave_radiation"]),
             }
-            X_step = build_single_step_feature_row(history_loads, w_dict, ts, recent_temps)
+            X_step = build_single_step_feature_row(
+                history_loads, w_dict, ts, recent_temps, force_weekend=is_weekend
+            )
             pred_region_mw = max(1.0, float(model.predict(X_step)[0]))
 
             history_loads.append(pred_region_mw)
@@ -330,6 +335,25 @@ class GridForecasterRegistry:
         from backend.config import STATE_BY_ID
         if entity_id in STATE_BY_ID:
             entity_name = STATE_BY_ID[entity_id]["name"]
+            w_lat = STATE_BY_ID[entity_id]["lat"]
+            w_lon = STATE_BY_ID[entity_id]["lon"]
+        else:
+            r_meta = REGIONS.get(entity_id, REGIONS["All_India"])
+            w_lat = r_meta["lat"]
+            w_lon = r_meta["lon"]
+
+        weather_api_url = (
+            f"https://api.open-meteo.com/v1/forecast?latitude={w_lat}&longitude={w_lon}"
+            "&hourly=temperature_2m,relative_humidity_2m,precipitation&timezone=Asia%2FKolkata"
+        )
+
+        weather_location = (
+            "All India (5-Region Composite)"
+            if entity_id == "All_India"
+            else f"{entity_name} ({REGIONS[entity_id]['weather_hub']})"
+            if entity_id in REGIONS
+            else entity_name
+        )
 
         return {
             "entity_id": entity_id,
@@ -337,6 +361,9 @@ class GridForecasterRegistry:
             "parent_region": parent_region,
             "horizon_hours": int(len(points)),
             "weather_source": weather_source,
+            "weather_location": weather_location,
+            "weather_api_url": weather_api_url,
+            "is_weekend_mode": bool(is_weekend),
             "temp_delta_c": float(temp_delta_c),
             "humidity_delta_pct": float(humidity_delta_pct),
             "capacity_reference_mw": round(entity_cap_mw, 2),

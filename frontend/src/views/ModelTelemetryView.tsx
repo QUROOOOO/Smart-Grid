@@ -18,6 +18,7 @@ import { ExpressiveCard, CardLabel } from "../components/ExpressiveCard";
 import { ConnectedButtonGroup } from "../components/ConnectedButtonGroup";
 import { KPICard } from "../components/KPICard";
 import { Badge } from "../components/Badge";
+import { InfoTip } from "../components/InfoTip";
 import { CircularTickRing } from "../components/ExpressiveGauges";
 import {
   formatMW,
@@ -104,9 +105,6 @@ export function ModelTelemetryView() {
             Holdout benchmarks · SHAP explainability · backtest comparison
           </p>
         </div>
-        <Badge variant={apiMode === "live" ? "success" : "warning"}>
-          {apiMode === "live" ? "LIVE API" : "MOCK MODE"}
-        </Badge>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -214,7 +212,10 @@ export function ModelTelemetryView() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <ExpressiveCard variant="tonal" padding="lg" className="lg:col-span-2">
-          <CardLabel>SHAP Feature Importance</CardLabel>
+          <CardLabel>
+            SHAP Feature Importance
+            <InfoTip text="Shows which weather, time, or historical load signals influenced the AI's forecast the most." />
+          </CardLabel>
           <p className="mt-1 text-sm text-inkMuted">Top 12 drivers, normalised gain</p>
           <div className="mt-5 space-y-2.5">
             {loading ? (
@@ -255,7 +256,7 @@ export function ModelTelemetryView() {
             </div>
             <div className="flex flex-wrap items-center gap-3 text-[11px] text-inkMuted">
               <span className="flex items-center gap-1.5">
-                <span className="h-0.5 w-4 rounded-full" style={{ background: theme.ink }} />
+                <span className="h-0.5 w-4 rounded-full" style={{ background: theme.tertiary }} />
                 Actual
               </span>
               <span className="flex items-center gap-1.5">
@@ -266,11 +267,11 @@ export function ModelTelemetryView() {
                 XGBoost
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-0.5 w-4 rounded-full" style={{ background: theme.brandVivid }} />
+                <span className="h-0.5 w-4 rounded-full" style={{ background: theme.warning }} />
                 Ridge
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-0.5 w-4 rounded-full" style={{ background: theme.tonal }} />
+                <span className="h-0.5 w-4 rounded-full" style={{ background: theme.muted }} />
                 Naive 24h
               </span>
             </div>
@@ -332,7 +333,7 @@ export function ModelTelemetryView() {
                   <Line
                     type="monotone"
                     dataKey="actual_mw"
-                    stroke={theme.ink}
+                    stroke={theme.tertiary}
                     strokeWidth={2.5}
                     dot={false}
                     name="Actual"
@@ -349,7 +350,7 @@ export function ModelTelemetryView() {
                   <Line
                     type="monotone"
                     dataKey="ridge_mw"
-                    stroke={theme.brandVivid}
+                    stroke={theme.warning}
                     strokeWidth={1.5}
                     dot={false}
                     name="Ridge"
@@ -357,7 +358,7 @@ export function ModelTelemetryView() {
                   <Line
                     type="monotone"
                     dataKey="naive_24h_mw"
-                    stroke={theme.tonal}
+                    stroke={theme.muted}
                     strokeWidth={1.5}
                     strokeDasharray="2 3"
                     dot={false}
@@ -372,7 +373,10 @@ export function ModelTelemetryView() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <ExpressiveCard variant="obsidian" padding="lg">
-          <CardLabel className="text-canvas/60">Peak Timing</CardLabel>
+          <CardLabel className="text-[#F4F8FC]/65">
+            Peak Timing
+            <InfoTip text="How often the AI predicts the exact hour of daily peak demand within ±1 hour." />
+          </CardLabel>
           <div className="mt-4 flex items-center gap-5">
             <CircularTickRing
               value={xgboost?.peak_timing_hit_rate_1h_pct ?? 0}
@@ -385,18 +389,18 @@ export function ModelTelemetryView() {
             />
             <div className="space-y-3">
               <div>
-                <p className="num-tabular font-display text-2xl font-extrabold text-canvas">
+                <p className="num-tabular font-display text-2xl font-extrabold text-[#F4F8FC]">
                   {formatPercentage(xgboost?.peak_timing_hit_rate_1h_pct ?? 0)}
                 </p>
-                <p className="text-[11px] uppercase tracking-wider text-canvas/60">
+                <p className="text-[11px] uppercase tracking-wider text-[#F4F8FC]/65">
                   Peak timing accuracy
                 </p>
               </div>
               <div>
-                <p className="num-tabular font-display text-2xl font-extrabold text-canvas">
+                <p className="num-tabular font-display text-2xl font-extrabold text-[#F4F8FC]">
                   {formatMW(xgboost?.daily_peak_mae_mw ?? 0)}
                 </p>
-                <p className="text-[11px] uppercase tracking-wider text-canvas/60">
+                <p className="text-[11px] uppercase tracking-wider text-[#F4F8FC]/65">
                   Daily peak MAE
                 </p>
               </div>

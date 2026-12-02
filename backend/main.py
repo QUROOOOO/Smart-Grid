@@ -168,6 +168,8 @@ def get_forecast(
     horizon_hours: int = Query(default=48, ge=6, le=168),
     temp_delta_c: float = Query(default=0.0, ge=-10.0, le=10.0),
     humidity_delta_pct: float = Query(default=0.0, ge=-30.0, le=30.0),
+    is_weekend: bool = Query(default=False),
+    use_live_weather: bool = Query(default=True),
 ) -> dict[str, Any]:
     ensure_initialized()
     eid = _resolve_any_or_400(entity)
@@ -176,6 +178,8 @@ def get_forecast(
         horizon_hours=horizon_hours,
         temp_delta_c=temp_delta_c,
         humidity_delta_pct=humidity_delta_pct,
+        is_weekend=is_weekend,
+        use_live_weather=use_live_weather,
     )
 
 
@@ -188,6 +192,8 @@ def post_forecast(req: ForecastRequest) -> dict[str, Any]:
         horizon_hours=req.horizon_hours,
         temp_delta_c=req.temp_delta_c,
         humidity_delta_pct=req.humidity_delta_pct,
+        is_weekend=req.is_weekend,
+        use_live_weather=req.use_live_weather,
     )
 
 
@@ -224,5 +230,6 @@ def post_carbon_scorecard(req: CarbonScorecardRequest) -> dict[str, Any]:
         shiftable_pct=req.shiftable_pct,
         solar_capacity_mw=req.solar_capacity_mw,
         battery_capacity_mwh=req.battery_capacity_mwh,
+        efficiency_gain_pct=req.efficiency_gain_pct,
         base_tariff_inr=req.base_tariff_inr,
     )

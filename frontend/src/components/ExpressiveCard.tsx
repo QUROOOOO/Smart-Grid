@@ -16,7 +16,7 @@ const VARIANTS: Record<ExpressiveCardVariant, string> = {
   elevated: "bg-surface text-ink shadow-soft ring-1 ring-borderSubtle/60",
   tonal: "bg-surfaceTonal text-ink ring-1 ring-borderSubtle/40",
   brand: "bg-brand text-onBrand shadow-lifted ring-1 ring-brandRim/40",
-  obsidian: "bg-obsidian text-canvas shadow-lifted ring-1 ring-obsidian/20",
+  obsidian: "bg-obsidian text-[#F4F8FC] shadow-lifted ring-1 ring-borderSubtle/30",
   outline: "bg-transparent text-ink ring-1 ring-borderSubtle",
 };
 
@@ -34,15 +34,16 @@ export const ExpressiveCard = forwardRef<HTMLDivElement, ExpressiveCardProps>(
   ) => (
     <motion.div
       ref={ref}
-      initial={staggerIndex === undefined ? false : { opacity: 0, y: 12 }}
-      animate={staggerIndex === undefined ? undefined : { opacity: 1, y: 0 }}
+      initial={staggerIndex === undefined ? false : { opacity: 0, y: 14, scale: 0.985 }}
+      animate={staggerIndex === undefined ? undefined : { opacity: 1, y: 0, scale: 1 }}
+      whileHover={interactive ? { y: -3, scale: 1.005 } : { y: -1.5 }}
       transition={{ ...M3_SPRING_DEFAULT_SPATIAL, delay: (staggerIndex ?? 0) * 0.035 }}
       whileTap={interactive ? { scale: 0.985 } : undefined}
       className={cn(
-        "rounded-[28px] transition-colors duration-300",
+        "rounded-[28px] transition-shadow duration-300 hover:shadow-lifted",
         VARIANTS[variant],
         PADDING[padding],
-        interactive && "cursor-pointer hover:shadow-lifted",
+        interactive && "cursor-pointer",
         className
       )}
       {...(props as any)}

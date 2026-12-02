@@ -92,7 +92,7 @@ export const WavySlider = forwardRef<HTMLInputElement, SliderProps>(
         <div ref={trackRef} className="relative h-9 select-none">
           {/* straight inactive track + circular stop dot */}
           <div
-            className="absolute top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-surfaceHover dark:bg-[#2A2A30]"
+            className="absolute top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-surfaceHover"
             style={{ left: Math.min(trackW, thumbX + THUMB_GAP), right: 6 }}
           />
           <div className="absolute right-0 top-1/2 h-[4px] w-[4px] -translate-y-1/2 rounded-full bg-brand/60 dark:bg-brandVivid/70" />

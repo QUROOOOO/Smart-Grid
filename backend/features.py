@@ -96,10 +96,13 @@ def build_single_step_feature_row(
     weather_row: dict[str, float],
     ts: pd.Timestamp,
     recent_temps: Sequence[float],
+    force_weekend: bool = False,
 ) -> np.ndarray:
     """Construct a 1xN feature vector matching FEATURE_COLUMNS for fast recursive forecasting."""
     hour = float(ts.hour)
     dow = float(ts.dayofweek)
+    if force_weekend and dow < 5:
+        dow = 6.0  # Sunday profile
     month = float(ts.month)
 
     temp = float(weather_row["temperature_2m"])
@@ -109,7 +112,7 @@ def build_single_step_feature_row(
     wind = float(weather_row["wind_speed_10m"])
     radiation = float(weather_row["shortwave_radiation"])
 
-    is_weekend = 1.0 if dow >= 5 else 0.0
+    is_weekend = 1.0 if (force_weekend or dow >= 5) else 0.0
     is_evening_peak = 1.0 if 18 <= hour <= 22 else 0.0
     is_solar_hours = 1.0 if 9 <= hour <= 15 else 0.0
 

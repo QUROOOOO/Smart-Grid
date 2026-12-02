@@ -89,6 +89,11 @@ export function CEAStateExplorerView() {
 
   const trend = summary?.monthly_series || [];
   const mayPeak = trend.find((m) => m.month === "2026-05");
+  const isStateView = summary?.level === "state";
+  const selectedStatePeak = useMemo(() => {
+    if (!trend.length) return null;
+    return trend.reduce((best, cur) => (cur.peak_demand_mw > best.peak_demand_mw ? cur : best), trend[0]);
+  }, [trend]);
   const karnataka = summary?.top_shortage_events.find((e) => e.entity_name === "Karnataka");
 
   const states = useMemo(() => {
@@ -143,9 +148,6 @@ export function CEAStateExplorerView() {
             Official Jan–Aug 2026 CEA peak supply data across 36 states &amp; UTs
           </p>
         </div>
-        <Badge variant={apiMode === "live" ? "success" : "warning"} size="md">
-          {apiMode === "live" ? "LIVE API" : "MOCK MODE"}
-        </Badge>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -163,6 +165,7 @@ export function CEAStateExplorerView() {
           unit="MW"
           status={mayPeak && mayPeak.demand_not_met_mw > 0 ? "warning" : "success"}
           emphasis="tonal"
+          info="Power demand that could not be supplied during peak hours — higher values indicate grid strain."
           icon={<AlertTriangle className="h-5 w-5" />}
         />
         <KPICard
@@ -170,6 +173,7 @@ export function CEAStateExplorerView() {
           value={mayPeak ? formatPercentage(mayPeak.demand_not_met_pct, 2) : "—"}
           status={mayPeak && mayPeak.demand_not_met_pct > 1 ? "warning" : "success"}
           emphasis="tonal"
+          info="Percentage of total peak electricity demand that went unmet."
           icon={<AlertTriangle className="h-5 w-5" />}
         />
         <KPICard
@@ -281,14 +285,22 @@ export function CEAStateExplorerView() {
 
         <ExpressiveCard variant="tonal" padding="lg" className="flex flex-col justify-between">
           <div>
-            <CardLabel>Karnataka Focus</CardLabel>
-            <p className="mt-1 text-sm text-inkMuted">State peak vs national peak-met</p>
+            <CardLabel>{isStateView ? `${summary?.entity_name} Focus` : "Karnataka Focus"}</CardLabel>
+            <p className="mt-1 text-sm text-inkMuted">
+              {isStateView ? "State peak vs national peak-met" : "State peak vs national peak-met"}
+            </p>
           </div>
           <div className="flex justify-center py-2">
             <ConcentricArcGauge
               size={210}
-              centerLabel="Karnataka peak"
-              centerValue={karnataka ? formatNumber(Math.round(karnataka.peak_demand_mw)) : "18,655"}
+              centerLabel={isStateView ? `${summary?.entity_name} peak` : "Karnataka peak"}
+              centerValue={
+                isStateView && selectedStatePeak
+                  ? formatNumber(Math.round(selectedStatePeak.peak_demand_mw))
+                  : karnataka
+                  ? formatNumber(Math.round(karnataka.peak_demand_mw))
+                  : "18,655"
+              }
               metrics={[
                 {
                   label: "Peak met",
@@ -297,21 +309,39 @@ export function CEAStateExplorerView() {
                 },
                 {
                   label: "Deficit",
-                  value: karnataka ? Math.min(karnataka.demand_not_met_pct * 10, 100) : 4,
-                  display: karnataka ? formatPercentage(karnataka.demand_not_met_pct, 2) : "—",
+                  value:
+                    isStateView && selectedStatePeak
+                      ? Math.min(selectedStatePeak.demand_not_met_pct * 10, 100)
+                      : karnataka
+                      ? Math.min(karnataka.demand_not_met_pct * 10, 100)
+                      : 0,
+                  display:
+                    isStateView && selectedStatePeak
+                      ? formatPercentage(selectedStatePeak.demand_not_met_pct, 2)
+                      : karnataka
+                      ? formatPercentage(karnataka.demand_not_met_pct, 2)
+                      : "0.00%",
                 },
               ]}
             />
           </div>
           <div className="space-y-2">
             <div className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
-              <span className="text-xs text-inkMuted">National peak met</span>
+              <span className="text-xs text-inkMuted">
+                {isStateView ? `${summary?.entity_name} peak met` : "National peak met"}
+              </span>
               <span className="num-tabular text-sm font-semibold text-ink">{formatPercentage(peakMetPct, 2)}</span>
             </div>
             <div className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
-              <span className="text-xs text-inkMuted">Karnataka deficit</span>
+              <span className="text-xs text-inkMuted">
+                {isStateView ? `${summary?.entity_name} deficit` : "Karnataka deficit"}
+              </span>
               <span className="num-tabular text-sm font-semibold text-ink">
-                {karnataka ? formatMW(karnataka.demand_not_met_mw) : "—"}
+                {isStateView && selectedStatePeak
+                  ? formatMW(selectedStatePeak.demand_not_met_mw)
+                  : karnataka
+                  ? formatMW(karnataka.demand_not_met_mw)
+                  : "0 MW"}
               </span>
             </div>
           </div>

@@ -27,34 +27,30 @@ export function ConnectedButtonGroup({
   ariaLabel,
 }: ConnectedButtonGroupProps) {
   const layoutId = useId();
-  const selectedIndex = options.findIndex((o) => o.value === value);
-  const last = options.length - 1;
 
   return (
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={cn("inline-flex items-center gap-[2px]", className)}
+      className={cn(
+        "flex flex-wrap items-center",
+        size === "sm" ? "gap-1" : "gap-1.5",
+        className
+      )}
     >
-      {options.map((opt, i) => {
+      {options.map((opt) => {
         const selected = opt.value === value;
-        const neighbor = Math.abs(i - selectedIndex) === 1;
         return (
           <motion.button
             key={opt.value}
             role="radio"
             aria-checked={selected}
             onClick={() => onChange(opt.value)}
-            animate={{ scaleX: selected ? 1.05 : neighbor ? 0.95 : 1 }}
-            whileTap={{ scaleX: 0.94 }}
+            whileTap={{ scale: 0.96 }}
             transition={M3_FAST_SPATIAL}
-            style={{ transformOrigin: "center" }}
             className={cn(
-              "relative flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold outline-none transition-colors duration-150",
-              size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm",
-              i === 0 ? "rounded-l-full rounded-r-[8px]" : "",
-              i === last && last > 0 ? "rounded-r-full rounded-l-[8px]" : "",
-              i > 0 && i < last ? "rounded-[8px]" : "",
+              "relative flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-semibold outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brandVivid focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
+              size === "sm" ? "px-3 py-1.5 text-xs" : "min-h-[44px] px-4 py-2 text-sm",
               selected
                 ? "text-onBrand"
                 : "bg-surfaceTonal text-inkSecondary hover:bg-surfaceHover hover:text-ink"
@@ -64,7 +60,6 @@ export function ConnectedButtonGroup({
               <motion.span
                 layoutId={layoutId}
                 transition={M3_FAST_SPATIAL}
-                animate={{ borderRadius: 9999 }}
                 className="absolute inset-0 rounded-full bg-brand shadow-pill dark:ring-1 dark:ring-brandVivid"
               />
             )}

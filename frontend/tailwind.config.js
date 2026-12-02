@@ -20,6 +20,18 @@ export default {
         brandContainer: "rgb(var(--brand-container) / <alpha-value>)",
         onBrandContainer: "rgb(var(--on-brand-container) / <alpha-value>)",
 
+        tertiary: "rgb(var(--tertiary) / <alpha-value>)",
+        tertiaryContainer: "rgb(var(--tertiary-container) / <alpha-value>)",
+        onTertiaryContainer: "rgb(var(--on-tertiary-container) / <alpha-value>)",
+
+        warning: "rgb(var(--warning) / <alpha-value>)",
+        warningContainer: "rgb(var(--warning-container) / <alpha-value>)",
+        onWarningContainer: "rgb(var(--on-warning-container) / <alpha-value>)",
+
+        critical: "rgb(var(--critical) / <alpha-value>)",
+        criticalContainer: "rgb(var(--critical-container) / <alpha-value>)",
+        onCriticalContainer: "rgb(var(--on-critical-container) / <alpha-value>)",
+
         ink: "rgb(var(--ink) / <alpha-value>)",
         inkSecondary: "rgb(var(--ink-secondary) / <alpha-value>)",
         inkMuted: "rgb(var(--ink-muted) / <alpha-value>)",

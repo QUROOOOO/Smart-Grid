@@ -8,6 +8,7 @@ import { WavySlider } from "../components/WavySlider";
 import { Select } from "../components/Select";
 import { KPICard } from "../components/KPICard";
 import { Badge } from "../components/Badge";
+import { InfoTip } from "../components/InfoTip";
 import { CircularTickRing } from "../components/ExpressiveGauges";
 import {
   formatMW,
@@ -36,6 +37,21 @@ const ENTITY_OPTIONS = [
   { value: "SR", label: "Southern Region" },
   { value: "ER", label: "Eastern Region" },
   { value: "NER", label: "North-Eastern Region" },
+  { value: "Karnataka", label: "Karnataka" },
+  { value: "Maharashtra", label: "Maharashtra" },
+  { value: "Gujarat", label: "Gujarat" },
+  { value: "Tamil Nadu", label: "Tamil Nadu" },
+  { value: "Uttar Pradesh", label: "Uttar Pradesh" },
+  { value: "Rajasthan", label: "Rajasthan" },
+  { value: "Madhya Pradesh", label: "Madhya Pradesh" },
+  { value: "Andhra Pradesh", label: "Andhra Pradesh" },
+  { value: "Telangana", label: "Telangana" },
+  { value: "Punjab", label: "Punjab" },
+  { value: "Haryana", label: "Haryana" },
+  { value: "West Bengal", label: "West Bengal" },
+  { value: "Delhi", label: "Delhi" },
+  { value: "Bihar", label: "Bihar" },
+  { value: "Odisha", label: "Odisha" },
 ];
 
 export function PeakChargingView() {
@@ -84,13 +100,13 @@ export function PeakChargingView() {
     (zone: string) => {
       switch (zone) {
         case "solar_rebate":
-          return theme.brand;
+          return theme.tertiary;
         case "morning_ramp":
-          return theme.brandBright;
+          return theme.warning;
         case "evening_peak":
-          return theme.brandVivid;
+          return theme.brand;
         case "critical_surge":
-          return theme.ink;
+          return theme.critical;
         default:
           return theme.tonal;
       }
@@ -171,11 +187,6 @@ export function PeakChargingView() {
             Time-of-day tariff optimisation for EV fleets &amp; industrial loads
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant={apiMode === "live" ? "success" : "default"}>
-            {apiMode === "live" ? "LIVE API" : "MOCK MODE"}
-          </Badge>
-        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -184,6 +195,7 @@ export function PeakChargingView() {
           value={baseTariff.toFixed(2)}
           unit="₹/kWh"
           emphasis="tonal"
+          info="Your standard electricity rate before Time-of-Day solar discounts or peak surge fees."
           icon={<DollarSign className="h-5 w-5" />}
         />
         <KPICard
@@ -191,6 +203,7 @@ export function PeakChargingView() {
           value={formatNumber(shiftableMw)}
           unit="MW"
           emphasis="tonal"
+          info="Flexible power (like EV charging or batteries) that can be moved to cheaper off-peak hours."
           icon={<Battery className="h-5 w-5" />}
         />
         <KPICard
@@ -203,7 +216,8 @@ export function PeakChargingView() {
         <KPICard
           label="Total Savings"
           value={formatCurrency(data?.total_savings_inr || 0)}
-          emphasis="default"
+          emphasis="brand"
+          info="Money saved by automatically shifting flexible load out of peak surge hours into solar rebate hours."
           hint={`${savingsPct.toFixed(1)}% below baseline`}
           icon={<TrendingUp className="h-5 w-5" />}
         />
@@ -260,7 +274,7 @@ export function PeakChargingView() {
             min={5}
             max={15}
             step={0.25}
-            unit="₹"
+            unit="₹/kWh"
           />
           <WavySlider
             label="Shiftable Load"

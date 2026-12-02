@@ -51,6 +51,8 @@ export function ScallopBadge({
         <polygon
           points={scallopPoints(lobes)}
           fill={fill.poly}
+          stroke={variant === "outline" ? "rgb(var(--border))" : "none"}
+          strokeWidth={1.5}
           strokeLinejoin="round"
           className="drop-shadow-[0_10px_26px_rgba(26,57,76,0.22)]"
         />
