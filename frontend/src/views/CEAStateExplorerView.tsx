@@ -107,11 +107,17 @@ export function CEAStateExplorerView() {
       deficit_mw: e.demand_not_met_mw,
       deficit_pct: e.demand_not_met_pct,
     }));
-    const filtered = rows.filter(
-      (s) =>
+    const isRegionFilter = ["NR", "WR", "SR", "ER", "NER"].includes(entity);
+    const isStateFilter = entity !== "All_India" && !isRegionFilter;
+    const filtered = rows.filter((s) => {
+      if (isRegionFilter && s.region !== entity) return false;
+      if (isStateFilter && s.state.toLowerCase() !== entity.replace(/_/g, " ").toLowerCase()) return false;
+      if (!searchTerm) return true;
+      return (
         s.state.toLowerCase().includes(searchTerm.toLowerCase()) ||
         s.region.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+      );
+    });
     filtered.sort((a, b) => {
       const av = a[sortConfig.key as keyof typeof a];
       const bv = b[sortConfig.key as keyof typeof b];

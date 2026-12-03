@@ -340,7 +340,7 @@ export function CarbonScorecardView() {
 
         <ExpressiveCard variant="obsidian" padding="lg" className="flex flex-col justify-between">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-canvas/60">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F4F8FC]/65">
               Sustainability Grade
             </p>
             <div className="mt-6 flex justify-center">
@@ -348,15 +348,15 @@ export function CarbonScorecardView() {
             </div>
           </div>
           <div className="mt-6 space-y-3">
-            <div className="flex items-center justify-between rounded-2xl bg-canvas/10 px-4 py-3">
-              <span className="text-xs text-canvas/70">Abatement</span>
-              <span className="num-tabular text-lg font-semibold text-canvas">
+            <div className="flex items-center justify-between rounded-2xl bg-white/10 px-4 py-3">
+              <span className="text-xs text-[#F4F8FC]/75">Abatement</span>
+              <span className="num-tabular text-lg font-semibold text-[#F4F8FC]">
                 {formatPercentage(abatementPct)}
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-2xl bg-canvas/10 px-4 py-3">
-              <span className="text-xs text-canvas/70">Trees / year</span>
-              <span className="num-tabular text-lg font-semibold text-canvas">
+            <div className="flex items-center justify-between rounded-2xl bg-white/10 px-4 py-3">
+              <span className="text-xs text-[#F4F8FC]/75">Trees / year</span>
+              <span className="num-tabular text-lg font-semibold text-[#F4F8FC]">
                 {formatNumber(summary?.equivalent_trees_annual ?? 0)}
               </span>
             </div>
