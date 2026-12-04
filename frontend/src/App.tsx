@@ -129,8 +129,8 @@ export function App() {
         />
       </span>
       <span>
-        <span className="hidden sm:inline">{apiMode === "live" ? "Live API" : "Mock Mode"}</span>
-        <span className="sm:hidden">{apiMode === "live" ? "Live" : "Mock"}</span>
+        <span className="hidden sm:inline">{apiMode === "live" ? "Live API" : "Standalone"}</span>
+        <span className="sm:hidden">{apiMode === "live" ? "Live" : "Local"}</span>
       </span>
     </span>
   );
@@ -196,11 +196,11 @@ export function App() {
         </header>
 
         {/* Adaptive Workspace: M3 Expressive Navigation Rail (lg+) + Main Stage */}
-        <div className="relative mx-auto flex max-w-[1640px] gap-5 px-3 pb-24 pt-3 sm:px-5 lg:py-5">
+        <div className="relative mx-auto flex max-w-[1640px] gap-4 px-3 pb-20 pt-3 sm:px-4 lg:py-4">
           {/* Desktop Navigation Rail */}
           <aside
             aria-label="Primary navigation"
-            className="sticky top-5 hidden h-[calc(100vh-2.5rem)] w-[84px] flex-shrink-0 flex-col justify-between rounded-[32px] bg-surface/90 p-3 shadow-soft ring-1 ring-borderSubtle/70 backdrop-blur-xl lg:flex xl:w-[236px]"
+            className="sticky top-4 hidden h-[calc(100vh-2rem)] w-[76px] flex-shrink-0 flex-col justify-between rounded-[28px] bg-surface/90 p-2.5 shadow-soft ring-1 ring-borderSubtle/70 backdrop-blur-xl lg:flex xl:w-[210px]"
           >
             <div className="space-y-6">
               {/* Brand Text Only */}

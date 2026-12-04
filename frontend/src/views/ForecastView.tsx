@@ -262,13 +262,13 @@ export function ForecastView() {
     "https://open-meteo.com/en/docs#latitude=23.26&longitude=77.41&hourly=temperature_2m,relative_humidity_2m,precipitation&timezone=Asia%2FKolkata";
 
   return (
-    <div className="space-y-5 m3-stagger">
-      <div className="flex flex-wrap items-end justify-between gap-4 px-1">
+    <div className="space-y-4 m3-stagger">
+      <div className="flex flex-wrap items-end justify-between gap-3 px-1">
         <div>
-          <h1 className="font-display text-[26px] font-extrabold tracking-tight text-ink">
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink">
             Forecast &amp; Weather Simulator
           </h1>
-          <p className="mt-1 text-sm text-inkMuted">
+          <p className="mt-0.5 text-xs text-inkMuted">
             24–168h load forecast with live what-if weather perturbations
           </p>
         </div>
@@ -280,7 +280,7 @@ export function ForecastView() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KPICard
           label="Predicted Peak Load"
           value={formatNumber(Math.round(predictedPeak))}
@@ -391,7 +391,7 @@ export function ForecastView() {
             </div>
           </div>
 
-          <div className="relative mt-4 min-h-[320px] w-full flex-1 sm:min-h-[420px] xl:min-h-[500px]">
+          <div className="relative mt-3 h-[300px] w-full flex-1 sm:h-[340px] lg:h-[380px] xl:h-[400px]">
             {loading && !forecast && (
               <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-surface/60 backdrop-blur-sm">
                 <Loader2 className="h-6 w-6 animate-spin text-brand" />
@@ -471,8 +471,8 @@ export function ForecastView() {
           </div>
         </ExpressiveCard>
 
-        <ExpressiveCard variant="tonal" padding="lg" className="flex flex-col justify-between xl:col-span-4">
-          <div className="space-y-5">
+        <ExpressiveCard variant="tonal" padding="md" className="flex flex-col justify-between xl:col-span-4">
+          <div className="space-y-3.5">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <CardLabel>What-If Console</CardLabel>
