@@ -5,6 +5,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 import json
+import threading
 import time
 from typing import Any
 import zlib
@@ -36,6 +37,7 @@ WEATHER_COLUMNS = [
 
 # In-memory TTL cache for live forecast API responses: (region, horizon_days) -> (epoch_sec, df, source)
 _FORECAST_CACHE: dict[tuple[str, int], tuple[float, pd.DataFrame, str]] = {}
+_FORECAST_CACHE_LOCK = threading.Lock()
 FORECAST_CACHE_TTL_SEC = 1800.0
 
 # Seasonal climate baselines (mean temp C, seasonal amp C, diurnal amp C, mean RH %) for deterministic fallback
@@ -216,10 +218,12 @@ def fetch_forecast_weather(
     cache_key = (region, forecast_days)
     now = time.time()
 
-    if cache_key in _FORECAST_CACHE and (now - _FORECAST_CACHE[cache_key][0]) < FORECAST_CACHE_TTL_SEC:
-        _, cached_df, source = _FORECAST_CACHE[cache_key]
-        out = cached_df.head(horizon_hours).copy()
-        return _apply_what_if_deltas(out, temp_delta_c, humidity_delta_pct), source
+    with _FORECAST_CACHE_LOCK:
+        cached = _FORECAST_CACHE.get(cache_key)
+        if cached and (now - cached[0]) < FORECAST_CACHE_TTL_SEC:
+            _, cached_df, source = cached
+            out = cached_df.head(horizon_hours).copy()
+            return _apply_what_if_deltas(out, temp_delta_c, humidity_delta_pct), source
 
     meta_lat, meta_lon, _, _ = _resolve_weather_meta(region)
     url = (
@@ -238,7 +242,8 @@ def fetch_forecast_weather(
         future_df = df[df["timestamp"] >= now_ist].reset_index(drop=True)
         if len(future_df) < horizon_hours:
             future_df = df.tail(horizon_hours).reset_index(drop=True)
-        _FORECAST_CACHE[cache_key] = (now, future_df, "open_meteo_live")
+        with _FORECAST_CACHE_LOCK:
+            _FORECAST_CACHE[cache_key] = (now, future_df, "open_meteo_live")
         out = future_df.head(horizon_hours).copy()
         return _apply_what_if_deltas(out, temp_delta_c, humidity_delta_pct), "open_meteo_live"
     except Exception:

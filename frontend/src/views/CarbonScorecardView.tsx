@@ -180,21 +180,24 @@ export function CarbonScorecardView() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <KPICard
           label="Baseline Emissions"
-          value={formatNumber(summary?.baseline_emissions_tco2 ?? 0, 2)}
+          value={summary?.baseline_emissions_tco2 ?? 0}
+          decimals={2}
           unit="tCO₂/day"
           emphasis="tonal"
           icon={<Factory className="h-5 w-5" />}
         />
         <KPICard
           label="Optimised Emissions"
-          value={formatNumber(summary?.optimized_emissions_tco2 ?? 0, 2)}
+          value={summary?.optimized_emissions_tco2 ?? 0}
+          decimals={2}
           unit="tCO₂/day"
           emphasis="tonal"
           icon={<Leaf className="h-5 w-5" />}
         />
         <KPICard
           label="Abated CO₂"
-          value={formatNumber(summary?.abated_tco2 ?? 0, 2)}
+          value={summary?.abated_tco2 ?? 0}
+          decimals={2}
           unit="tCO₂/day"
           emphasis="brand"
           info="Total carbon emissions prevented each day by shifting load to cleaner hours and using solar."

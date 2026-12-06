@@ -192,7 +192,8 @@ export function PeakChargingView() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <KPICard
           label="Base Tariff"
-          value={baseTariff.toFixed(2)}
+          value={baseTariff}
+          decimals={2}
           unit="₹/kWh"
           emphasis="tonal"
           info="Your standard electricity rate before Time-of-Day solar discounts or peak surge fees."
@@ -200,7 +201,7 @@ export function PeakChargingView() {
         />
         <KPICard
           label="Shiftable Load"
-          value={formatNumber(shiftableMw)}
+          value={shiftableMw}
           unit="MW"
           emphasis="tonal"
           info="Flexible power (like EV charging or batteries) that can be moved to cheaper off-peak hours."

@@ -24,6 +24,33 @@ import {
 } from "../types/api";
 
 const REQUEST_TIMEOUT = 5000;
+const BROWSER_WEATHER_CACHE = new Map<string, { ts: number; data: any }>();
+const WEATHER_TTL_MS = 5 * 60 * 1000;
+
+const ENTITY_COORDS: Record<string, { lat: number; lon: number; loc: string }> = {
+  All_India: { lat: 23.26, lon: 77.41, loc: "All India (5-Region Composite)" },
+  NR: { lat: 28.61, lon: 77.21, loc: "Northern Region (Delhi / NCR)" },
+  WR: { lat: 20.50, lon: 72.85, loc: "Western Region (Mumbai / Surat Corridor)" },
+  SR: { lat: 13.02, lon: 78.93, loc: "Southern Region (Bengaluru / Chennai Corridor)" },
+  ER: { lat: 22.90, lon: 88.00, loc: "Eastern Region (Kolkata / Durgapur Corridor)" },
+  NER: { lat: 26.14, lon: 91.74, loc: "North-Eastern Region (Guwahati)" },
+  Karnataka: { lat: 12.97, lon: 77.59, loc: "Karnataka" },
+  Maharashtra: { lat: 19.08, lon: 72.88, loc: "Maharashtra" },
+  Gujarat: { lat: 23.02, lon: 72.57, loc: "Gujarat" },
+  "Tamil Nadu": { lat: 13.08, lon: 80.27, loc: "Tamil Nadu" },
+  "Uttar Pradesh": { lat: 26.85, lon: 80.95, loc: "Uttar Pradesh" },
+  Rajasthan: { lat: 26.91, lon: 75.79, loc: "Rajasthan" },
+  "Madhya Pradesh": { lat: 23.26, lon: 77.41, loc: "Madhya Pradesh" },
+  "Andhra Pradesh": { lat: 16.51, lon: 80.65, loc: "Andhra Pradesh" },
+  Telangana: { lat: 17.39, lon: 78.49, loc: "Telangana" },
+  Punjab: { lat: 31.15, lon: 75.34, loc: "Punjab" },
+  Haryana: { lat: 29.06, lon: 76.09, loc: "Haryana" },
+  "West Bengal": { lat: 22.57, lon: 88.36, loc: "West Bengal" },
+  Delhi: { lat: 28.61, lon: 77.21, loc: "Delhi" },
+  Bihar: { lat: 25.59, lon: 85.14, loc: "Bihar" },
+  Odisha: { lat: 20.30, lon: 85.82, loc: "Odisha" },
+  Kerala: { lat: 8.52, lon: 76.94, loc: "Kerala" },
+};
 
 class ApiClient {
   private baseUrl: string;
@@ -152,7 +179,7 @@ class ApiClient {
 
   async forecast(request: ForecastRequest): Promise<ForecastResponse> {
     if (this.mode === "mock") {
-      return this.mockForecast(request);
+      return this.mockForecastAsync(request);
     }
     try {
       const result = await this.tryLiveApi<ForecastResponse>("/api/v1/forecast", {
@@ -163,6 +190,111 @@ class ApiClient {
       return result;
     } catch {
       this.setMode("mock");
+      return this.mockForecastAsync(request);
+    }
+  }
+
+  private async fetchLiveOpenMeteoBrowser(entity: string, horizonHours: number) {
+    const coords = ENTITY_COORDS[entity] ?? ENTITY_COORDS.All_India;
+    const days = Math.min(7, Math.max(2, Math.ceil(horizonHours / 24) + 1));
+    const cacheKey = `${entity}:${days}`;
+    const cached = BROWSER_WEATHER_CACHE.get(cacheKey);
+    if (cached && Date.now() - cached.ts < WEATHER_TTL_MS) {
+      return { hourly: cached.data, coords };
+    }
+    const url =
+      `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}` +
+      `&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,shortwave_radiation` +
+      `&forecast_days=${days}&timezone=Asia%2FKolkata`;
+    const res = await this.fetchWithTimeout<any>(url);
+    if (!res?.hourly?.time?.length) throw new Error("Invalid Open-Meteo payload");
+    BROWSER_WEATHER_CACHE.set(cacheKey, { ts: Date.now(), data: res.hourly });
+    return { hourly: res.hourly, coords };
+  }
+
+  private async mockForecastAsync(request: ForecastRequest): Promise<ForecastResponse> {
+    const useLiveWeather = request.use_live_weather ?? true;
+    if (!useLiveWeather) {
+      return this.mockForecast(request);
+    }
+    try {
+      const { hourly, coords } = await this.fetchLiveOpenMeteoBrowser(
+        request.entity,
+        request.horizon_hours
+      );
+      const nowMs = Date.now();
+      let startIdx = hourly.time.findIndex((t: string) => new Date(t).getTime() >= nowMs - 3600000);
+      if (startIdx < 0) startIdx = 0;
+
+      const capacityRef = request.entity === "All_India" ? 270832 : 80000;
+      const peakThreshold = capacityRef * 0.92;
+      const forceWeekend = Boolean(request.is_weekend);
+
+      const points: ForecastPoint[] = Array.from({ length: request.horizon_hours }, (_, i) => {
+        const idx = Math.min(startIdx + i, hourly.time.length - 1);
+        const tsStr = hourly.time[idx];
+        const dt = new Date(tsStr);
+        const h = dt.getHours();
+        const isWeekend = forceWeekend || dt.getDay() === 0 || dt.getDay() === 6;
+
+        const tempC = Number(hourly.temperature_2m[idx] ?? 26) + request.temp_delta_c;
+        const appC = Number(hourly.apparent_temperature[idx] ?? tempC + 1.5) + request.temp_delta_c;
+        const rh = Math.min(100, Math.max(10, Number(hourly.relative_humidity_2m[idx] ?? 60) + request.humidity_delta_pct));
+        const precip = Number(hourly.precipitation[idx] ?? 0);
+        const rad = Number(hourly.shortwave_radiation[idx] ?? 0);
+
+        const morningHump = 0.14 * Math.exp(-0.5 * ((h - 9.5) / 2.6) ** 2);
+        const eveningHump = 0.24 * Math.exp(-0.5 * ((h - 20.0) / 2.8) ** 2);
+        const nightTrough = -0.14 * Math.exp(-0.5 * ((h - 3.5) / 2.4) ** 2);
+        const solarDuck = -0.05 * (rad / 900);
+        const diurnal = 0.72 + morningHump + eveningHump + nightTrough + solarDuck;
+        const wkMult = isWeekend ? 0.93 : 1.0;
+        const cdh = Math.max(0, appC - 24);
+        const weatherMult = 1 + 0.015 * cdh ** 1.1 - 0.008 * Math.min(precip, 8);
+
+        const predicted = Math.round(capacityRef * diurnal * wkMult * weatherMult);
+        const spread = 5200 + i * 35;
+
+        return {
+          timestamp: tsStr,
+          predicted_mw: predicted,
+          lower_bound_mw: Math.max(0, predicted - spread),
+          upper_bound_mw: predicted + spread,
+          temperature_c: Number(tempC.toFixed(2)),
+          apparent_temp_c: Number(appC.toFixed(2)),
+          relative_humidity_pct: Number(rh.toFixed(1)),
+          shortwave_radiation_wm2: Number(rad.toFixed(1)),
+          precipitation_mm: Number(precip.toFixed(2)),
+          utilization_pct: Number(((predicted / capacityRef) * 100).toFixed(2)),
+          is_flagged_peak: predicted >= peakThreshold,
+        };
+      });
+
+      const predictedPeak = Math.max(...points.map((p) => p.predicted_mw));
+      const peakPt = points.find((p) => p.predicted_mw === predictedPeak)!;
+      const avgLoad = points.reduce((a, b) => a + b.predicted_mw, 0) / points.length;
+
+      return {
+        entity_id: request.entity,
+        entity_name: request.entity === "All_India" ? "All India" : request.entity,
+        parent_region: "All_India",
+        horizon_hours: points.length,
+        weather_source: "open_meteo_live",
+        weather_location: coords.loc,
+        weather_api_url: `https://open-meteo.com/en/docs#latitude=${coords.lat}&longitude=${coords.lon}&hourly=temperature_2m,relative_humidity_2m,precipitation&timezone=Asia%2FKolkata`,
+        is_weekend_mode: forceWeekend,
+        temp_delta_c: request.temp_delta_c,
+        humidity_delta_pct: request.humidity_delta_pct,
+        capacity_reference_mw: capacityRef,
+        peak_threshold_mw: peakThreshold,
+        predicted_peak_mw: predictedPeak,
+        predicted_peak_timestamp: peakPt.timestamp,
+        predicted_min_mw: Math.min(...points.map((p) => p.predicted_mw)),
+        avg_load_mw: Number(avgLoad.toFixed(2)),
+        flagged_peak_hours: points.filter((p) => p.is_flagged_peak).length,
+        points,
+      };
+    } catch {
       return this.mockForecast(request);
     }
   }

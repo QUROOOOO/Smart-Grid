@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { M3Icon } from "./components/M3Icon";
 import { PaletteMenu } from "./components/PaletteMenu";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { M3_FAST_SPATIAL, M3_SPRING_DEFAULT_SPATIAL } from "./lib/motion";
 import {
   PALETTE_STORAGE_KEY,
@@ -288,7 +289,7 @@ export function App() {
                 exit={{ opacity: 0, y: -8, scale: 0.995 }}
                 transition={M3_SPRING_DEFAULT_SPATIAL}
               >
-                {renderView(activeView)}
+                <ErrorBoundary>{renderView(activeView)}</ErrorBoundary>
               </motion.div>
             </AnimatePresence>
 

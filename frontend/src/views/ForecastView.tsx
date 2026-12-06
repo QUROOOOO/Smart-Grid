@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { motion, AnimatePresence } from "motion/react";
+import { M3_FAST_SPATIAL } from "../lib/motion";
 import {
   ComposedChart,
   Area,
@@ -283,7 +285,7 @@ export function ForecastView() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KPICard
           label="Predicted Peak Load"
-          value={formatNumber(Math.round(predictedPeak))}
+          value={Math.round(predictedPeak)}
           unit="MW"
           emphasis="default"
           icon={<Zap className="h-5 w-5" />}
@@ -455,7 +457,9 @@ export function ForecastView() {
                   dataKey="band"
                   stroke="none"
                   fill="url(#fcBand)"
-                  isAnimationActive={false}
+                  isAnimationActive
+                  animationDuration={420}
+                  animationEasing="ease-out"
                 />
                 <Line
                   type="monotone"
@@ -464,7 +468,9 @@ export function ForecastView() {
                   strokeWidth={2.5}
                   dot={false}
                   activeDot={{ r: 4, fill: theme.brand, stroke: theme.surface, strokeWidth: 2 }}
-                  isAnimationActive={false}
+                  isAnimationActive
+                  animationDuration={420}
+                  animationEasing="ease-out"
                 />
               </ComposedChart>
             </ResponsiveContainer>
@@ -549,57 +555,73 @@ export function ForecastView() {
               label="Live Weather"
               description="Pull real-time Open-Meteo observations"
             />
-            {useLiveWeather ? (
-              <div className="rounded-2xl border border-borderSubtle/70 bg-surface/80 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-inkMuted">
-                    {forecast?.weather_location || (entity === "All_India" ? "All India (Composite)" : entity)}
-                  </span>
-                  {(weatherBuffering || !isOpenMeteoLive) && (
-                    <span className="text-[10px] font-semibold text-tertiary">
-                      {weatherBuffering ? "Syncing..." : "Cached / Fallback"}
+            <AnimatePresence mode="wait">
+              {useLiveWeather ? (
+                <motion.div
+                  key="live-weather-card"
+                  initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                  transition={M3_FAST_SPATIAL}
+                  className="rounded-2xl border border-borderSubtle/70 bg-surface/80 p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-inkMuted">
+                      {forecast?.weather_location || (entity === "All_India" ? "All India (Composite)" : entity)}
                     </span>
-                  )}
-                </div>
-                {weatherBuffering ? (
-                  <div className="mt-2.5 flex items-center gap-2 py-2 text-xs text-inkSecondary">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
-                    <span>Pulling live temperature, humidity &amp; precipitation...</span>
+                    {(weatherBuffering || !isOpenMeteoLive) && (
+                      <span className="text-[10px] font-semibold text-tertiary">
+                        {weatherBuffering ? "Syncing..." : "Cached / Fallback"}
+                      </span>
+                    )}
                   </div>
-                ) : currentPoint ? (
-                  <div className="mt-2.5 grid grid-cols-3 gap-2">
-                    <div className="rounded-xl bg-surfaceTonal px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] text-inkMuted">
-                        <Thermometer className="h-3 w-3 text-brand" /> Temp
-                      </p>
-                      <p className="mt-0.5 font-mono text-sm font-bold text-ink num-tabular">
-                        {currentPoint.temperature_c.toFixed(1)}°C
-                      </p>
+                  {weatherBuffering ? (
+                    <div className="mt-2.5 flex items-center gap-2 py-2 text-xs text-inkSecondary">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
+                      <span>Pulling live temperature, humidity &amp; precipitation...</span>
                     </div>
-                    <div className="rounded-xl bg-surfaceTonal px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] text-inkMuted">
-                        <Droplets className="h-3 w-3 text-tertiary" /> Humidity
-                      </p>
-                      <p className="mt-0.5 font-mono text-sm font-bold text-ink num-tabular">
-                        {currentPoint.relative_humidity_pct.toFixed(0)}%
-                      </p>
+                  ) : currentPoint ? (
+                    <div className="mt-2.5 grid grid-cols-3 gap-2">
+                      <div className="rounded-xl bg-surfaceTonal px-2.5 py-2">
+                        <p className="flex items-center gap-1 text-[10px] text-inkMuted">
+                          <Thermometer className="h-3 w-3 text-brand" /> Temp
+                        </p>
+                        <p className="mt-0.5 font-mono text-sm font-bold text-ink num-tabular">
+                          {currentPoint.temperature_c.toFixed(1)}°C
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-surfaceTonal px-2.5 py-2">
+                        <p className="flex items-center gap-1 text-[10px] text-inkMuted">
+                          <Droplets className="h-3 w-3 text-tertiary" /> Humidity
+                        </p>
+                        <p className="mt-0.5 font-mono text-sm font-bold text-ink num-tabular">
+                          {currentPoint.relative_humidity_pct.toFixed(0)}%
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-surfaceTonal px-2.5 py-2">
+                        <p className="flex items-center gap-1 text-[10px] text-inkMuted">
+                          <CloudRain className="h-3 w-3 text-inkSecondary" /> Precip
+                        </p>
+                        <p className="mt-0.5 font-mono text-sm font-bold text-ink num-tabular">
+                          {currentPoint.precipitation_mm.toFixed(2)} <span className="text-[10px] font-normal">mm/h</span>
+                        </p>
+                      </div>
                     </div>
-                    <div className="rounded-xl bg-surfaceTonal px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] text-inkMuted">
-                        <CloudRain className="h-3 w-3 text-inkSecondary" /> Precip
-                      </p>
-                      <p className="mt-0.5 font-mono text-sm font-bold text-ink num-tabular">
-                        {currentPoint.precipitation_mm.toFixed(2)} <span className="text-[10px] font-normal">mm/h</span>
-                      </p>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-borderSubtle/50 bg-surface/40 px-3 py-2 text-[11px] text-inkMuted">
-                Using offline synthetic weather baseline (toggle on for live Open-Meteo data).
-              </div>
-            )}
+                  ) : null}
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="offline-weather-card"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={M3_FAST_SPATIAL}
+                  className="rounded-2xl border border-borderSubtle/50 bg-surface/40 px-3 py-2 text-[11px] text-inkMuted"
+                >
+                  Using offline synthetic weather baseline (toggle on for live Open-Meteo data).
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </ExpressiveCard>
       </div>

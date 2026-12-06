@@ -9,6 +9,7 @@ export type KPICardEmphasis = "default" | "brand" | "obsidian" | "tonal" | "tert
 export interface KPICardProps {
   label: string;
   value: string | number;
+  decimals?: number;
   unit?: string;
   trend?: { value: number; label: string } | null;
   status?: "normal" | "warning" | "critical" | "success";
@@ -30,6 +31,7 @@ const SHELL: Record<KPICardEmphasis, string> = {
 export function KPICard({
   label,
   value,
+  decimals = 0,
   unit,
   trend,
   status = "normal",
@@ -60,8 +62,8 @@ export function KPICard({
 
   return (
     <motion.div
-      whileHover={{ y: -3, scale: 1.008 }}
-      whileTap={{ scale: 0.988 }}
+      whileHover={{ y: -4, scale: 1.012 }}
+      whileTap={{ scale: 0.985 }}
       transition={M3_FAST_SPATIAL}
       className={cn(
         "group flex flex-col justify-between rounded-[24px] p-4 transition-shadow duration-300 hover:shadow-lifted sm:rounded-[28px] sm:p-5",
@@ -85,7 +87,12 @@ export function KPICard({
               <AnimatedNumber
                 className="display-figure num-tabular text-[1.5rem] leading-none sm:text-[1.9rem]"
                 value={value}
-                format={(v) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1 }).format(v)}
+                format={(v) =>
+                  new Intl.NumberFormat("en-IN", {
+                    minimumFractionDigits: decimals,
+                    maximumFractionDigits: decimals,
+                  }).format(v)
+                }
               />
             ) : (
               <span className="display-figure num-tabular text-[1.5rem] leading-none sm:text-[1.9rem]">{value}</span>
