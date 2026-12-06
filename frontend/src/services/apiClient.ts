@@ -55,12 +55,34 @@ const ENTITY_COORDS: Record<string, { lat: number; lon: number; loc: string }> =
 class ApiClient {
   private baseUrl: string;
   private mode: ApiMode;
+  private weatherLive: boolean = false;
+  private listeners = new Set<() => void>();
   private onModeChange?: (mode: ApiMode) => void;
 
   constructor(config: ApiClientConfig) {
     this.baseUrl = config.baseUrl;
     this.mode = config.mode;
     this.onModeChange = config.onModeChange;
+  }
+
+  subscribeStatus(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  private notifyListeners(): void {
+    this.listeners.forEach((fn) => fn());
+  }
+
+  getWeatherLive(): boolean {
+    return this.weatherLive;
+  }
+
+  private setWeatherLive(live: boolean): void {
+    if (this.weatherLive !== live) {
+      this.weatherLive = live;
+      this.notifyListeners();
+    }
   }
 
   getMode(): ApiMode {
@@ -71,6 +93,7 @@ class ApiClient {
     if (this.mode !== mode) {
       this.mode = mode;
       this.onModeChange?.(mode);
+      this.notifyListeners();
     }
   }
 
@@ -187,6 +210,7 @@ class ApiClient {
         body: JSON.stringify(request),
       });
       if (this.mode !== "live") this.setMode("live");
+      this.setWeatherLive(result.weather_source === "open_meteo_live");
       return result;
     } catch {
       this.setMode("mock");
@@ -215,6 +239,7 @@ class ApiClient {
   private async mockForecastAsync(request: ForecastRequest): Promise<ForecastResponse> {
     const useLiveWeather = request.use_live_weather ?? true;
     if (!useLiveWeather) {
+      this.setWeatherLive(false);
       return this.mockForecast(request);
     }
     try {
@@ -274,6 +299,7 @@ class ApiClient {
       const peakPt = points.find((p) => p.predicted_mw === predictedPeak)!;
       const avgLoad = points.reduce((a, b) => a + b.predicted_mw, 0) / points.length;
 
+      this.setWeatherLive(true);
       return {
         entity_id: request.entity,
         entity_name: request.entity === "All_India" ? "All India" : request.entity,
@@ -295,6 +321,7 @@ class ApiClient {
         points,
       };
     } catch {
+      this.setWeatherLive(false);
       return this.mockForecast(request);
     }
   }

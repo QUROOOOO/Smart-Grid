@@ -74,6 +74,7 @@ export function App() {
     generateRandomViewPalettes(VIEW_IDS)
   );
   const [apiMode, setApiMode] = useState<"live" | "mock">(() => getApiClient().getMode());
+  const [weatherLive, setWeatherLive] = useState<boolean>(() => getApiClient().getWeatherLive());
 
   const handlePaletteChange = (next: PaletteId) => {
     setPalette(next);
@@ -98,40 +99,58 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     const api = getApiClient();
-    const sync = () => !cancelled && setApiMode(api.getMode());
+    const sync = () => {
+      if (cancelled) return;
+      setApiMode(api.getMode());
+      setWeatherLive(api.getWeatherLive());
+    };
 
+    const unsub = api.subscribeStatus(sync);
     api.health().catch(() => undefined).finally(sync);
     const timer = window.setInterval(sync, 4000);
     return () => {
       cancelled = true;
+      unsub();
       window.clearInterval(timer);
     };
   }, []);
+
+  const isLiveAny = apiMode === "live" || weatherLive;
+  const pillLabel =
+    apiMode === "live" ? "Live API" : weatherLive ? "Live Weather" : "Offline Sim";
+  const pillShort =
+    apiMode === "live" ? "Live" : weatherLive ? "Live" : "Offline";
+  const pillTitle =
+    apiMode === "live"
+      ? "Connected to FastAPI backend"
+      : weatherLive
+      ? "Pulling live Open-Meteo weather observations"
+      : "Running offline baseline simulation";
 
   const statusPill = (
     <span
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em]",
-        apiMode === "live"
+        isLiveAny
           ? "bg-tertiaryContainer text-onTertiaryContainer ring-1 ring-tertiary/25"
           : "bg-surfaceTonal text-inkSecondary ring-1 ring-borderSubtle/60"
       )}
-      title={apiMode === "live" ? "Connected to FastAPI backend" : "Serving deterministic mock data"}
+      title={pillTitle}
     >
       <span className="relative flex h-1.5 w-1.5">
-        {apiMode === "live" && (
+        {isLiveAny && (
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-tertiary/70" />
         )}
         <span
           className={cn(
             "relative inline-flex h-1.5 w-1.5 rounded-full",
-            apiMode === "live" ? "bg-tertiary" : "bg-inkMuted"
+            isLiveAny ? "bg-tertiary" : "bg-inkMuted"
           )}
         />
       </span>
       <span>
-        <span className="hidden sm:inline">{apiMode === "live" ? "Live API" : "Standalone"}</span>
-        <span className="sm:hidden">{apiMode === "live" ? "Live" : "Local"}</span>
+        <span className="hidden sm:inline">{pillLabel}</span>
+        <span className="sm:hidden">{pillShort}</span>
       </span>
     </span>
   );
