@@ -165,6 +165,8 @@ class PeakChargingRequest(BaseModel):
     horizon_hours: int = Field(default=48, ge=6, le=168)
     temp_delta_c: float = Field(default=0.0, ge=-10.0, le=10.0)
     humidity_delta_pct: float = Field(default=0.0, ge=-30.0, le=30.0)
+    is_weekend: bool = Field(default=False, description="Force weekend load profile across the forecast horizon")
+    use_live_weather: bool = Field(default=True, description="Fetch live Open-Meteo weather observations")
     base_tariff_inr: float = Field(default=7.50, gt=0.5, le=30.0)
     shiftable_mw: float = Field(default=5.0, ge=0.1, le=500.0)
 
@@ -210,6 +212,8 @@ class CarbonScorecardRequest(BaseModel):
     horizon_hours: int = Field(default=48, ge=6, le=168)
     temp_delta_c: float = Field(default=0.0, ge=-10.0, le=10.0)
     humidity_delta_pct: float = Field(default=0.0, ge=-30.0, le=30.0)
+    is_weekend: bool = Field(default=False, description="Force weekend load profile across the forecast horizon")
+    use_live_weather: bool = Field(default=True, description="Fetch live Open-Meteo weather observations")
     facility_mw: float = Field(default=10.0, gt=0.1, le=1000.0)
     shiftable_pct: float = Field(default=25.0, ge=0.0, le=80.0)
     solar_capacity_mw: float = Field(default=2.0, ge=0.0, le=500.0)

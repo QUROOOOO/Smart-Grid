@@ -92,12 +92,14 @@ def compute_peak_charging_plan(
 
         # Pair up to 4 peak hours with 4 lowest-tariff hours per day when spread > 0
         pair_count = min(4, len(day_hours) // 2)
+        actual_pairs = 0
         for i in range(pair_count):
             src = expensive[i]
             dst = cheap[i]
             spread = src["effective_tariff_inr_kwh"] - dst["effective_tariff_inr_kwh"]
             if spread <= 0:
                 continue
+            actual_pairs += 1
             # 1 MW for 1 hour = 1,000 kWh
             kwh_shifted = shiftable_mw * 1000.0
             src_cost = kwh_shifted * src["effective_tariff_inr_kwh"]
@@ -116,8 +118,8 @@ def compute_peak_charging_plan(
                 }
             )
 
-        # Include remaining non-shifted hours at flat base consumption for full-horizon cost context
-        remaining = max(0, len(day_hours) - pair_count)
+        # Include remaining non-shifted hours at flat base consumption (exact energy conservation)
+        remaining = max(0, len(day_hours) - actual_pairs)
         avg_day_tariff = sum(h["effective_tariff_inr_kwh"] for h in day_hours) / max(len(day_hours), 1)
         flat_cost = remaining * shiftable_mw * 1000.0 * avg_day_tariff
         total_baseline_cost += flat_cost
@@ -256,14 +258,20 @@ def compute_carbon_abatement_scorecard(
         # Behind-the-meter rooftop solar generation (1 MWh/MWp scaled to radiation)
         solar_gen_mw = solar_capacity_mw * min(0.92, max(0.0, m["radiation"] / 850.0))
         solar_used_mw = min(target_mw, solar_gen_mw)
+        excess_solar_mw = max(0.0, solar_gen_mw - solar_used_mw)
         net_after_solar = max(0.0, target_mw - solar_used_mw)
 
         battery_action = 0.0  # +ve = charging from grid/excess solar, -ve = discharging to shave peak
+        grid_charge_mw = 0.0
         if battery_capacity_mwh > 0:
             if 10 <= hour <= 15 and soc_mwh < battery_capacity_mwh * 0.95:
                 room = battery_capacity_mwh * 0.95 - soc_mwh
                 charge_mw = min(max_c_rate_mw, room)
                 soc_mwh += charge_mw
+                # Charge from excess rooftop solar first before drawing from the grid
+                solar_to_bess = min(charge_mw, excess_solar_mw)
+                solar_used_mw += solar_to_bess
+                grid_charge_mw = charge_mw - solar_to_bess
                 battery_action = charge_mw
             elif 18 <= hour <= 22 and soc_mwh > battery_capacity_mwh * 0.10:
                 avail = (soc_mwh - battery_capacity_mwh * 0.10) * round_trip_eff
@@ -271,7 +279,8 @@ def compute_carbon_abatement_scorecard(
                 soc_mwh -= discharge_mw / round_trip_eff
                 battery_action = -discharge_mw
 
-        opt_grid_draw = max(0.0, net_after_solar + battery_action)
+        # Grid draw includes only the non-solar portion of BESS charging
+        opt_grid_draw = max(0.0, net_after_solar + (grid_charge_mw if battery_action > 0 else battery_action))
 
         # Emissions: baseline draws flat facility_mw at grid avg_ef; delta draw impacts marginal_ef
         base_em = base_mw * m["avg_ef"]

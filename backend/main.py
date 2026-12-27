@@ -219,6 +219,8 @@ def post_peak_charging(req: PeakChargingRequest) -> dict[str, Any]:
         horizon_hours=req.horizon_hours,
         temp_delta_c=req.temp_delta_c,
         humidity_delta_pct=req.humidity_delta_pct,
+        is_weekend=req.is_weekend,
+        use_live_weather=req.use_live_weather,
     )
     return compute_peak_charging_plan(
         forecast_res,
@@ -236,6 +238,8 @@ def post_carbon_scorecard(req: CarbonScorecardRequest) -> dict[str, Any]:
         horizon_hours=req.horizon_hours,
         temp_delta_c=req.temp_delta_c,
         humidity_delta_pct=req.humidity_delta_pct,
+        is_weekend=req.is_weekend,
+        use_live_weather=req.use_live_weather,
     )
     return compute_carbon_abatement_scorecard(
         forecast_res,
