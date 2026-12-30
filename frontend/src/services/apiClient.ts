@@ -55,7 +55,9 @@ const ENTITY_COORDS: Record<string, { lat: number; lon: number; loc: string }> =
 class ApiClient {
   private baseUrl: string;
   private mode: ApiMode;
+  private browserOnline: boolean = typeof navigator !== "undefined" ? navigator.onLine : true;
   private weatherLive: boolean = false;
+  private probeInFlight: boolean = false;
   private listeners = new Set<() => void>();
   private onModeChange?: (mode: ApiMode) => void;
 
@@ -74,8 +76,64 @@ class ApiClient {
     this.listeners.forEach((fn) => fn());
   }
 
+  isLive(): boolean {
+    return this.browserOnline && (this.mode === "live" || this.weatherLive);
+  }
+
+  setBrowserOnline(online: boolean): void {
+    const changed = this.browserOnline !== online;
+    this.browserOnline = online;
+    if (!online) {
+      this.mode = "mock";
+      this.weatherLive = false;
+      this.notifyListeners();
+    } else if (changed) {
+      this.notifyListeners();
+    }
+  }
+
+  async probeLive(): Promise<boolean> {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      this.setBrowserOnline(false);
+      return false;
+    }
+    this.browserOnline = true;
+    if (this.probeInFlight) return this.isLive();
+    this.probeInFlight = true;
+
+    const ping = async (url: string, timeoutMs: number): Promise<boolean> => {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { method: "GET", signal: controller.signal, cache: "no-store" });
+        return res.ok;
+      } catch {
+        return false;
+      } finally {
+        clearTimeout(id);
+      }
+    };
+
+    try {
+      const backendOk = await ping(`${this.baseUrl}/api/v1/health`, 1200);
+      if (backendOk) {
+        this.setMode("live");
+        return true;
+      }
+      this.setMode("mock");
+      const weatherOk = await ping(
+        "https://api.open-meteo.com/v1/forecast?latitude=23.26&longitude=77.41&current=temperature_2m",
+        1200
+      );
+      this.setWeatherLive(weatherOk);
+      return weatherOk;
+    } finally {
+      this.probeInFlight = false;
+    }
+  }
+
   getWeatherLive(): boolean {
-    return this.weatherLive;
+    return this.browserOnline && this.weatherLive;
   }
 
   private setWeatherLive(live: boolean): void {
@@ -86,7 +144,7 @@ class ApiClient {
   }
 
   getMode(): ApiMode {
-    return this.mode;
+    return this.browserOnline ? this.mode : "mock";
   }
 
   setMode(mode: ApiMode): void {

@@ -105,53 +105,64 @@ export function App() {
       setWeatherLive(api.getWeatherLive());
     };
 
+    const handleOffline = () => {
+      api.setBrowserOnline(false);
+      sync();
+    };
+    const handleOnline = () => {
+      api.setBrowserOnline(true);
+      api.probeLive().finally(sync);
+    };
+
     const unsub = api.subscribeStatus(sync);
-    api.health().catch(() => undefined).finally(sync);
-    const timer = window.setInterval(sync, 4000);
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+
+    api.probeLive().finally(sync);
+    const timer = window.setInterval(() => {
+      api.probeLive().finally(sync);
+    }, 1500);
+
     return () => {
       cancelled = true;
       unsub();
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
       window.clearInterval(timer);
     };
   }, []);
 
   const isLiveAny = apiMode === "live" || weatherLive;
-  const pillLabel =
-    apiMode === "live" ? "Live API" : weatherLive ? "Live Weather" : "Offline Sim";
-  const pillShort =
-    apiMode === "live" ? "Live" : weatherLive ? "Live" : "Offline";
+  const pillLabel = isLiveAny ? "Live" : "Offline";
   const pillTitle =
     apiMode === "live"
-      ? "Connected to FastAPI backend"
+      ? "Live — connected to FastAPI backend"
       : weatherLive
-      ? "Pulling live Open-Meteo weather observations"
-      : "Running offline baseline simulation";
+      ? "Live — pulling real-time Open-Meteo data"
+      : "Offline — showing fallback data";
 
   const statusPill = (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em]",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em]",
         isLiveAny
-          ? "bg-tertiaryContainer text-onTertiaryContainer ring-1 ring-tertiary/25"
-          : "bg-surfaceTonal text-inkSecondary ring-1 ring-borderSubtle/60"
+          ? "bg-tertiaryContainer text-onTertiaryContainer ring-1 ring-tertiary/30"
+          : "bg-criticalContainer text-onCriticalContainer ring-1 ring-critical/30"
       )}
       title={pillTitle}
     >
       <span className="relative flex h-1.5 w-1.5">
         {isLiveAny && (
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-tertiary/70" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-tertiary/75" />
         )}
         <span
           className={cn(
             "relative inline-flex h-1.5 w-1.5 rounded-full",
-            isLiveAny ? "bg-tertiary" : "bg-inkMuted"
+            isLiveAny ? "bg-tertiary" : "bg-critical"
           )}
         />
       </span>
-      <span>
-        <span className="hidden sm:inline">{pillLabel}</span>
-        <span className="sm:hidden">{pillShort}</span>
-      </span>
+      <span>{pillLabel}</span>
     </span>
   );
 

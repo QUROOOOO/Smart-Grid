@@ -165,19 +165,19 @@ export function CarbonScorecardView() {
   }, [summary, shiftablePct, solarCapacityMw, facilityMw, efficiencyPct, theme]);
 
   return (
-    <div className="space-y-5 m3-stagger">
+    <div className="space-y-4 m3-stagger">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[26px] font-extrabold tracking-tight text-ink">
-            Industrial Carbon Abatement Scorecard
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink">
+            Carbon Abatement Scorecard
           </h1>
-          <p className="mt-1 text-sm text-inkSecondary">
+          <p className="mt-0.5 text-xs text-inkSecondary">
             CEA CO₂ Baseline Database v22.0 · FY 2025–26 emission factors
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KPICard
           label="Baseline Emissions"
           value={summary?.baseline_emissions_tco2 ?? 0}
@@ -213,49 +213,22 @@ export function CarbonScorecardView() {
         />
       </div>
 
-      <ExpressiveCard variant="tonal" padding="lg">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <ExpressiveCard variant="tonal" padding="md">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <CardLabel>What-If Console</CardLabel>
-            <h2 className="font-display text-lg font-bold text-ink">Abatement Levers</h2>
+            <CardLabel>Abatement Levers</CardLabel>
+            <h2 className="font-display text-base font-bold text-ink">Facility &amp; Decarbonization Controls</h2>
           </div>
           <span className="rounded-full bg-surface px-3 py-1 text-[11px] font-semibold text-inkSecondary ring-1 ring-borderSubtle/60">
             {entity.replace("_", " ")}
           </span>
         </div>
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Select
             label="Entity"
             value={entity}
             onChange={(e) => setEntity(e.target.value)}
             options={ENTITY_OPTIONS}
-          />
-          <WavySlider
-            label="Forecast Horizon"
-            value={horizonHours}
-            onChange={setHorizonHours}
-            min={6}
-            max={168}
-            step={6}
-            unit="h"
-          />
-          <WavySlider
-            label="Temperature Offset"
-            value={tempDelta}
-            onChange={setTempDelta}
-            min={-5}
-            max={8}
-            step={0.5}
-            unit="°C"
-          />
-          <WavySlider
-            label="Humidity Offset"
-            value={humidityDelta}
-            onChange={setHumidityDelta}
-            min={-20}
-            max={20}
-            step={1}
-            unit="%"
           />
           <WavySlider
             label="Facility Load"
@@ -274,6 +247,33 @@ export function CarbonScorecardView() {
             max={15}
             step={0.25}
             unit="₹/kWh"
+          />
+          <WavySlider
+            label="Peak Shaving"
+            value={shiftablePct}
+            onChange={setShiftablePct}
+            min={0}
+            max={80}
+            step={5}
+            unit="%"
+          />
+          <WavySlider
+            label="Renewable Substitution"
+            value={(solarCapacityMw / (facilityMw || 1)) * 100}
+            onChange={(v) => setSolarCapacityMw((v / 100) * facilityMw)}
+            min={0}
+            max={50}
+            step={5}
+            unit="%"
+          />
+          <WavySlider
+            label="Efficiency Gain"
+            value={efficiencyPct}
+            onChange={setEfficiencyPct}
+            min={0}
+            max={20}
+            step={5}
+            unit="%"
           />
         </div>
       </ExpressiveCard>
@@ -367,97 +367,39 @@ export function CarbonScorecardView() {
         </ExpressiveCard>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <ExpressiveCard variant="elevated" padding="lg">
-          <CardLabel>Equivalents</CardLabel>
-          <h2 className="mb-4 font-display text-lg font-bold text-ink">Real-World Impact</h2>
-          <div className="space-y-3">
-            <div className="flex items-center gap-4 rounded-2xl bg-surfaceTonal p-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brandWash text-brand">
-                <TreePine className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-xs text-inkMuted">Trees Planted (Annual)</p>
-                <p className="num-tabular text-xl font-semibold text-ink">
-                  {formatNumber(summary?.equivalent_trees_annual ?? 0)}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-4 rounded-2xl bg-surfaceTonal p-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brandWash text-brandVivid">
-                <Car className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-xs text-inkMuted">Vehicles Removed (Daily)</p>
-                <p className="num-tabular text-xl font-semibold text-ink">
-                  {formatNumber(Math.round((summary?.abated_tco2 ?? 0) / 0.0126))}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-4 rounded-2xl bg-surfaceTonal p-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brandWash text-brandBright">
-                <Leaf className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-xs text-inkMuted">Coal Avoided</p>
-                <p className="num-tabular text-xl font-semibold text-ink">
-                  {formatNumber(summary?.coal_avoided_tonnes ?? 0, 1)} t
-                </p>
-              </div>
-            </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <ExpressiveCard variant="tonal" padding="sm" className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brandWash text-brand">
+            <TreePine className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-[11px] text-inkMuted">Trees Planted (Annual)</p>
+            <p className="num-tabular text-lg font-semibold text-ink">
+              {formatNumber(summary?.equivalent_trees_annual ?? 0)}
+            </p>
           </div>
         </ExpressiveCard>
-
-        <ExpressiveCard variant="tonal" padding="lg" className="flex flex-col items-center justify-center">
-          <CircularTickRing
-            value={abatementPct}
-            size={186}
-            strokeWidth={11}
-            ticks={44}
-            label="abated"
-            caption="vs baseline"
-            tone="brand"
-          />
-          <p className="mt-4 max-w-[220px] text-center text-xs text-inkSecondary">
-            {formatNumber(summary?.abated_tco2 ?? 0, 2)} tCO₂/day avoided under the current lever mix.
-          </p>
-        </ExpressiveCard>
-
-        <ExpressiveCard variant="elevated" padding="lg">
-          <CardLabel>Advanced</CardLabel>
-          <h2 className="mb-4 font-display text-lg font-bold text-ink">Levers</h2>
-          <div className="space-y-5">
-            <WavySlider
-              label="Peak Shaving"
-              value={shiftablePct}
-              onChange={setShiftablePct}
-              min={0}
-              max={80}
-              step={5}
-              unit="%"
-            />
-            <WavySlider
-              label="Renewable Substitution"
-              value={(solarCapacityMw / (facilityMw || 1)) * 100}
-              onChange={(v) => setSolarCapacityMw((v / 100) * facilityMw)}
-              min={0}
-              max={50}
-              step={5}
-              unit="%"
-            />
-            <WavySlider
-              label="Efficiency Gain"
-              value={efficiencyPct}
-              onChange={setEfficiencyPct}
-              min={0}
-              max={20}
-              step={5}
-              unit="%"
-            />
+        <ExpressiveCard variant="tonal" padding="sm" className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brandWash text-brandVivid">
+            <Car className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-[11px] text-inkMuted">Vehicles Removed (Daily)</p>
+            <p className="num-tabular text-lg font-semibold text-ink">
+              {formatNumber(Math.round((summary?.abated_tco2 ?? 0) / 0.0126))}
+            </p>
           </div>
-          <p className="mt-4 text-[11px] leading-relaxed text-inkMuted">
-            Peak Shaving @ {OM_FACTOR} · Renewable @ {CM_FACTOR} · Efficiency @ {WA_FACTOR} tCO₂/MWh
-          </p>
+        </ExpressiveCard>
+        <ExpressiveCard variant="tonal" padding="sm" className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brandWash text-brandBright">
+            <Leaf className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-[11px] text-inkMuted">Coal Avoided</p>
+            <p className="num-tabular text-lg font-semibold text-ink">
+              {formatNumber(summary?.coal_avoided_tonnes ?? 0, 1)} t
+            </p>
+          </div>
         </ExpressiveCard>
       </div>
 

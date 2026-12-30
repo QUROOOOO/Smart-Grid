@@ -144,19 +144,19 @@ export function CEAStateExplorerView() {
   const peakMetPct = mayPeak ? (mayPeak.peak_met_mw / mayPeak.peak_demand_mw) * 100 : 0;
 
   return (
-    <div className="space-y-5 m3-stagger">
+    <div className="space-y-4 m3-stagger">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[26px] font-extrabold tracking-tight text-ink">
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink">
             CEA State-Wise Peak &amp; Deficit
           </h1>
-          <p className="mt-1 text-sm text-inkMuted">
+          <p className="mt-0.5 text-xs text-inkMuted">
             Official Jan–Aug 2026 CEA peak supply data across 36 states &amp; UTs
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KPICard
           label="All-India Peak · May 2026"
           value={mayPeak ? formatNumber(Math.round(mayPeak.peak_demand_mw)) : "—"}
@@ -476,68 +476,6 @@ export function CEAStateExplorerView() {
           </table>
           {states.length === 0 && (
             <p className="py-8 text-center text-sm text-inkMuted">No states match your search</p>
-          )}
-        </div>
-      </ExpressiveCard>
-
-      <ExpressiveCard variant="elevated" padding="lg">
-        <div className="mb-4">
-          <CardLabel>Regional Non-Coincident Diversity</CardLabel>
-          <p className="mt-1 text-sm text-inkMuted">
-            How regional peaks offset each other at the national level
-          </p>
-        </div>
-        <div className="h-[260px]">
-          {loading ? (
-            <div className="flex h-full items-center justify-center">
-              <Loader2 className="h-7 w-7 animate-spin text-brand" />
-            </div>
-          ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={diversity} margin={{ top: 10, right: 18, left: 0, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke={theme.grid} strokeDasharray="2 6" />
-                <XAxis
-                  dataKey="region"
-                  tick={{ fill: theme.muted, fontSize: 11, fontFamily: "JetBrains Mono" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fill: theme.muted, fontSize: 11, fontFamily: "JetBrains Mono" }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={52}
-                  tickFormatter={(v) => `${formatNumber(Math.round(v / 1000))}k`}
-                />
-                <Tooltip
-                  cursor={{ fill: theme.tonal, opacity: 0.5 }}
-                  content={({ active, payload, label }: any) => {
-                    if (!active || !payload?.length) return null;
-                    const p = payload[0].payload;
-                    return (
-                      <div className="rounded-2xl bg-surface/95 px-4 py-3 shadow-lifted ring-1 ring-borderSubtle/70 backdrop-blur">
-                        <p className="mb-1 font-mono text-[11px] uppercase tracking-widest text-inkMuted">{label}</p>
-                        <p className="text-sm text-inkSecondary">
-                          Peak demand <span className="num-tabular font-semibold text-ink">{formatMW(p.peak_demand_mw)}</span>
-                        </p>
-                        <p className="text-sm text-inkSecondary">
-                          Diversity <span className="num-tabular font-semibold text-ink">{p.diversity_factor.toFixed(2)}</span>
-                        </p>
-                      </div>
-                    );
-                  }}
-                />
-                <Bar dataKey="peak_demand_mw" radius={[10, 10, 4, 4]} maxBarSize={64}>
-                  {diversity.map((d, i) => (
-                    <Cell
-                      key={d.region}
-                      fill={i === 0 ? theme.brand : theme.brandBright}
-                      fillOpacity={i === 0 ? 1 : 0.45 + (i / Math.max(diversity.length, 1)) * 0.4}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
           )}
         </div>
       </ExpressiveCard>

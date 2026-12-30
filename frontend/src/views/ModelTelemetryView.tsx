@@ -81,7 +81,7 @@ export function ModelTelemetryView() {
     data?.models[0]
   );
   const shap = useMemo(
-    () => (data?.feature_importances ?? []).slice(0, 12).reverse(),
+    () => (data?.feature_importances ?? []).slice(0, 8),
     [data]
   );
   const holdout = useMemo(
@@ -95,19 +95,19 @@ export function ModelTelemetryView() {
   const maxImportance = shap.length ? Math.max(...shap.map((f) => f.importance)) : 1;
 
   return (
-    <div className="space-y-5 m3-stagger">
+    <div className="space-y-4 m3-stagger">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[26px] font-extrabold tracking-tight text-ink">
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink">
             Model Telemetry
           </h1>
-          <p className="mt-1 text-sm text-inkMuted">
-            Holdout benchmarks · SHAP explainability · backtest comparison
+          <p className="mt-0.5 text-xs text-inkMuted">
+            Holdout benchmarks · feature drivers · backtest comparison
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KPICard
           label="Active Model"
           value={bestModel?.model_name || "—"}
@@ -216,7 +216,7 @@ export function ModelTelemetryView() {
             SHAP Feature Importance
             <InfoTip text="Shows which weather, time, or historical load signals influenced the AI's forecast the most." />
           </CardLabel>
-          <p className="mt-1 text-sm text-inkMuted">Top 12 drivers, normalised gain</p>
+          <p className="mt-1 text-xs text-inkMuted">Top 8 drivers, normalised gain</p>
           <div className="mt-5 space-y-2.5">
             {loading ? (
               <div className="flex h-[320px] items-center justify-center">
